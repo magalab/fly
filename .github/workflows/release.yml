@@ -275,7 +275,7 @@ jobs:
             homepage "https://github.com/__REPO__"
 
             depends_on arch: :arm64
-            depends_on macos: ">= :ventura"
+            depends_on macos: :ventura
 
             app "Fly.app"
 
