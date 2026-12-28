@@ -19,10 +19,7 @@ func (a *App) dashboardView() {
 		ui.Column().Style(s.Of(s.Width(s.Fill), s.PaddingTop(4), s.Gap(16))).Children(func() {
 			// Draggable Page Header
 			ui.Row().Style(rowHStyle).DragWindow().Children(func() {
-				ui.Column().Style(s.Gap(2)).Children(func() {
-					ui.Text(a.tr("dash.title")).Style(titleStyle)
-					ui.Text(a.tr("dash.subtitle")).Style(mutedStyle)
-				})
+				ui.Text(a.tr("dash.title")).Style(titleStyle)
 				ui.Spacer()
 				ui.Text(func() string {
 					if a.engineRunning.Get() {
@@ -199,10 +196,7 @@ func (a *App) proxiesView() {
 
 	ui.Column().Style(s.Of(s.Grow(1), s.Width(s.Fill), s.Gap(12))).Children(func() {
 		ui.Row().Style(rowHStyle).DragWindow().Children(func() {
-			ui.Column().Style(s.Gap(2)).Children(func() {
-				ui.Text(a.tr("proxies.title")).Style(titleStyle)
-				ui.Text(a.tr("proxies.subtitle")).Style(mutedStyle)
-			})
+			ui.Text(a.tr("proxies.title")).Style(titleStyle)
 			ui.Spacer()
 			a.modeSwitcher()
 			a.iconBtn(svgUnplug, "action.close_conns", false, a.closeAllConnections)
@@ -292,7 +286,6 @@ func (a *App) profilesView() {
 						ui.Text(a.tr("profiles.title")).Style(titleStyle)
 						ui.Text(func() string { return fmt.Sprintf("%d", a.profileCount.Get()) }).Style(pillMuted)
 					})
-					ui.Text(a.tr("profiles.subtitle")).Style(mutedStyle)
 				})
 				ui.Spacer()
 				a.iconBtn(svgRefresh, "profiles.update_all", false, a.refreshAllSubscriptions)
@@ -433,10 +426,7 @@ func (a *App) profilesView() {
 func (a *App) logsView() {
 	ui.Column().Style(s.Of(s.Grow(1), s.Width(s.Fill), s.Gap(12))).Children(func() {
 		ui.Row().Style(rowHStyle).DragWindow().Children(func() {
-			ui.Column().Style(s.Gap(2)).Children(func() {
-				ui.Text(a.tr("logs.title")).Style(titleStyle)
-				ui.Text(a.tr("logs.subtitle")).Style(mutedStyle)
-			})
+			ui.Text(a.tr("logs.title")).Style(titleStyle)
 			ui.Spacer()
 			a.iconBtn(svgUnplug, "action.close_conns", false, a.closeAllConnections)
 			a.iconBtn(svgCopy, "logs.copy", false, func() {
@@ -458,9 +448,8 @@ func (a *App) logsView() {
 func (a *App) settingsView() {
 	ui.ScrollView().Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Children(func() {
 		ui.Column().Style(s.Of(s.Width(s.Fill), s.PaddingTop(4), s.Gap(14))).Children(func() {
-			ui.Column().Style(s.Gap(2)).DragWindow().Children(func() {
+			ui.Row().Style(s.Width(s.Fill)).DragWindow().Children(func() {
 				ui.Text(a.tr("settings.title")).Style(titleStyle)
-				ui.Text(a.tr("settings.subtitle")).Style(mutedStyle)
 			})
 
 			// Appearance & Language Card (True macOS Segmented Controls + Circular Accent Swatches)
