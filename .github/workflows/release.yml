@@ -123,9 +123,12 @@ jobs:
           distribution: temurin
           java-version: "17"
 
-      - name: Install Android NDK 27
+      - name: Configure Android NDK 27
         run: |
-          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
+          if [ ! -d "${ANDROID_HOME}/ndk/27.3.13750724" ]; then
+            set +o pipefail
+            yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
+          fi
           echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.3.13750724" >> "${GITHUB_ENV}"
 
       - name: Build Android Mihomo core (16 KB page aligned)
