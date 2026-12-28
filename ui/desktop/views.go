@@ -535,21 +535,35 @@ func (a *App) settingsView() {
 			})
 
 			ui.Column().Style(s.Of(cardStyle, a.cardSurface())).Children(func() {
-				ui.Text(a.tr("settings.webdav_title")).Style(secTitle)
 				ui.Row().Style(rowHStyle).Children(func() {
-					ui.Text(a.tr("settings.webdav_url")).Style(s.Width(84))
-					ui.TextInput(a.webdavURLIn).Placeholder("https://dav.example.com/dav").Style(s.Grow(1))
-				})
-				ui.Row().Style(rowHStyle).Children(func() {
-					ui.Text(a.tr("settings.webdav_creds")).Style(s.Width(84))
-					ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(170))
-					ui.TextInput(a.webdavPassIn).Password(true).Placeholder("Password (OS Keyring)").Style(s.Grow(1))
-				})
-				ui.Row().Style(rowHStyle).Children(func() {
+					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(6), s.Cursor(s.CursorPointer))).OnClick(func() {
+						a.webdavExpanded.Set(!a.webdavExpanded.Peek())
+					}).Children(func() {
+						ui.Text("WebDAV").Style(secTitle)
+						ui.Text(func() string {
+							if a.webdavExpanded.Get() {
+								return "▾"
+							}
+							return "▸"
+						}).Style(mutedStyle)
+					})
+					ui.Text(a.syncStatusText).Style(s.Of(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 					a.iconBtn(svgCheck, "settings.save_creds", false, a.saveWebDAVConfig)
 					a.iconBtn(svgRefresh, "settings.test_conn", false, a.testWebDAV)
 					a.primaryIconBtn(svgCloud, "settings.sync_now", func() { a.syncWebDAV(webdav.StrategyAuto) })
-					ui.Text(a.syncStatusText).Style(s.Of(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+				})
+				ui.Show(a.webdavExpanded, func() {
+					ui.Column().Style(s.Of(s.Width(s.Fill), s.PaddingTop(4), s.Gap(10))).Children(func() {
+						ui.Row().Style(rowHStyle).Children(func() {
+							ui.Text(a.tr("settings.webdav_url")).Style(s.Width(84))
+							ui.TextInput(a.webdavURLIn).Placeholder("https://dav.example.com/dav").Style(s.Grow(1))
+						})
+						ui.Row().Style(rowHStyle).Children(func() {
+							ui.Text(a.tr("settings.webdav_creds")).Style(s.Width(84))
+							ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(170))
+							ui.TextInput(a.webdavPassIn).Password(true).Placeholder("Password").Style(s.Grow(1))
+						})
+					})
 				})
 				ui.Show(a.syncConflict, func() {
 					ui.Row().Style(rowHStyle).Children(func() {

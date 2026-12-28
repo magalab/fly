@@ -106,6 +106,7 @@ type App struct {
 	webdavPassIn   *ui.Signal[string]
 	syncConflict   *ui.Signal[bool]
 	syncStatusText *ui.Signal[string]
+	webdavExpanded *ui.Signal[bool]
 
 	// Traffic, TUN Helper & Auto-Update status
 	speedText     *ui.Signal[string]
@@ -174,7 +175,8 @@ func NewApp(svc *app.Service) *App {
 		webdavUserIn:   ui.NewSignal(settings.WebDAVUsername),
 		webdavPassIn:   ui.NewSignal(svc.LoadWebDAVPassword()),
 		syncConflict:   ui.NewSignal(false),
-		syncStatusText: ui.NewSignal("密码仅存系统钥匙串"),
+		syncStatusText: ui.NewSignal(""),
+		webdavExpanded: ui.NewSignal(false),
 		speedText:      ui.NewSignal("↑ 0 B/s  ↓ 0 B/s"),
 		totalText:      ui.NewSignal("↑ 0 B  ↓ 0 B"),
 		helperStatus:   ui.NewSignal("未检测到特权 Helper"),
