@@ -9,7 +9,7 @@
 - **共享 Go 核心**：统一生命周期状态机、多订阅管理、三层配置覆写模型（`RawConfig + UserOverride + Metadata`）、并发节点测速与定时任务调度。
 - **原生 GPU 桌面端（macOS / Windows / Linux）**：
   - 混合交互体验：**菜单栏快捷弹窗**（左键：节点、订阅、连接）+ 按需打开的**主管理控制台** + 原生右键托盘菜单。
-  - 支持浅色 / 深色 / 跟随系统、6 套精选强调色、中英文切换与菜单栏实时网速显示。
+  - 支持浅色 / 深色 / 跟随系统、中英文切换与菜单栏实时网速显示。
   - 系统代理具备修改前自动备份与异常退出防断网自愈机制。
   - 最小权限原则：UI 始终以普通权限运行，TUN 模式由独立特权 Helper 服务（`cmd/helper`）托管。
 - **极简单屏移动端（Android 已真机实测，iOS 已就绪）**：
@@ -49,6 +49,21 @@ ui/
   desktop/       桌面端原生 UI（主窗口 + 快捷面板）
   mobile/        移动端原生 UI（单屏 Material Design 3）
 ```
+
+## 安装
+
+### macOS（Homebrew）
+
+```sh
+brew install --cask magalab/tap/fly
+```
+
+> 由于 Fly 使用 ad-hoc 签名（未经 Apple 公证），首次打开如被 Gatekeeper 拦截，可在「系统设置 > 隐私与安全性」中允许运行，或执行：
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Fly.app
+> ```
+
+其他平台（Windows / Linux / Android）安装包可在 [GitHub Releases](https://github.com/magalab/fly/releases) 直接下载。
 
 ## 快速开始
 

@@ -28,13 +28,40 @@ jobs:
         run: ./scripts/build/download-mihomo.sh
 
       - name: Package Fly.app (ad-hoc signed)
-        run: ./scripts/package/package-darwin.sh
-
-      - name: Create macOS archive
         run: |
-          VERSION="${GITHUB_REF_NAME:-v0.1.0}"
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="0.2.0"
+          fi
+          FLY_VERSION="${VERSION}" ./scripts/package/package-darwin.sh
+
+      - name: Create & verify macOS DMG
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="0.2.0"
+          fi
           mkdir -p dist-release
-          ditto -c -k --sequesterRsrc --keepParent build/Fly.app "dist-release/Fly-${VERSION}-darwin-arm64.zip"
+          DMG_STAGE="$(mktemp -d)"
+          cp -R build/Fly.app "${DMG_STAGE}/Fly.app"
+          ln -s /Applications "${DMG_STAGE}/Applications"
+          DMG_PATH="dist-release/Fly_${VERSION}_arm64.dmg"
+          hdiutil create -volname "Fly" -srcfolder "${DMG_STAGE}" -ov -format UDZO "${DMG_PATH}"
+          rm -rf "${DMG_STAGE}"
+
+          MOUNT_POINT="$(mktemp -d)"
+          cleanup() {
+            hdiutil detach "${MOUNT_POINT}" -quiet >/dev/null 2>&1 || true
+            rmdir "${MOUNT_POINT}" 2>/dev/null || true
+          }
+          trap cleanup EXIT
+          hdiutil imageinfo "${DMG_PATH}" >/dev/null
+          hdiutil attach "${DMG_PATH}" -nobrowse -readonly -mountpoint "${MOUNT_POINT}" >/dev/null
+          test -x "${MOUNT_POINT}/Fly.app/Contents/MacOS/Fly"
+          codesign --verify --deep --strict "${MOUNT_POINT}/Fly.app"
+          trap - EXIT
+          cleanup
 
       - name: Upload macOS release artifact
         uses: actions/upload-artifact@v7
@@ -168,3 +195,97 @@ jobs:
         with:
           generate_release_notes: true
           files: artifacts/*
+
+  homebrew:
+    name: Update Homebrew Tap
+    if: github.ref_type == 'tag'
+    needs: publish
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download macOS DMG from release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p release-assets
+          gh release download "${GITHUB_REF_NAME}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --pattern "Fly_*_arm64.dmg" \
+            --dir release-assets
+
+          version="${GITHUB_REF_NAME#v}"
+          asset="Fly_${version}_arm64.dmg"
+          if [ ! -f "release-assets/${asset}" ]; then
+            echo "Missing release asset: ${asset}"
+            ls -lh release-assets
+            exit 1
+          fi
+
+      - name: Compute SHA-256 checksum
+        id: checksums
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "fly_arm64=$(sha256sum "release-assets/Fly_${version}_arm64.dmg" | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
+
+      - name: Checkout magalab/homebrew-tap
+        uses: actions/checkout@v7
+        with:
+          repository: magalab/homebrew-tap
+          token: ${{ secrets.HOMEBREW_TAP_TOKEN }}
+          path: tap
+
+      - name: Update Casks/fly.rb
+        run: |
+          mkdir -p tap/Casks
+          cat > tap/Casks/fly.rb <<'RUBY'
+          cask "fly" do
+            version "__VERSION__"
+            sha256 "__FLY_ARM64_SHA256__"
+
+            url "https://github.com/__REPO__/releases/download/__TAG__/Fly_#{version}_arm64.dmg"
+            name "Fly"
+            desc "Lightweight native cross-platform proxy client"
+            homepage "https://github.com/__REPO__"
+
+            depends_on arch: :arm64
+            depends_on macos: ">= :ventura"
+
+            app "Fly.app"
+
+            caveats <<~EOS
+              Fly uses an ad-hoc signature and is not notarized by Apple. On first launch,
+              macOS may block it. First allow Fly in System Settings > Privacy & Security.
+              If macOS still reports the app as quarantined, remove the quarantine attribute:
+
+                xattr -dr com.apple.quarantine /Applications/Fly.app
+            EOS
+
+            zap trash: [
+              "~/Library/Application Support/Fly",
+              "~/Library/Application Support/tech.lury.fly",
+              "~/Library/Caches/tech.lury.fly",
+              "~/Library/Preferences/tech.lury.fly.plist",
+            ]
+          end
+          RUBY
+
+          sed -i \
+            -e "s|__VERSION__|${{ steps.checksums.outputs.version }}|g" \
+            -e "s|__TAG__|${GITHUB_REF_NAME}|g" \
+            -e "s|__REPO__|${GITHUB_REPOSITORY}|g" \
+            -e "s|__FLY_ARM64_SHA256__|${{ steps.checksums.outputs.fly_arm64 }}|g" \
+            tap/Casks/fly.rb
+
+      - name: Commit & push tap update
+        working-directory: tap
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add Casks/fly.rb
+          if git diff --cached --quiet; then
+            echo "Cask already up to date"
+            exit 0
+          fi
+          git commit -m "fly ${GITHUB_REF_NAME}"
+          git push

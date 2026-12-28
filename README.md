@@ -9,7 +9,7 @@ A lightweight, native, cross-platform open-source proxy client (GPL-3.0) powered
 - **Shared Go Core**: Unified runtime state machine, multi-subscription manager, 3-layer YAML override engine (`RawConfig + UserOverride + Metadata`), concurrent latency testing, and background schedulers.
 - **Native GPU Desktop UI (macOS / Windows / Linux)**:
   - Hybrid UX combining a **Menu Bar Quick Flyout** (left-click: Nodes, Profiles, Connections) with an on-demand **Main Management Console** and a native right-click tray menu.
-  - Light / Dark / System themes, 6 curated accent palettes, bilingual UI (English / Chinese), and optional live menu-bar speed readout.
+  - Light / Dark / System themes, bilingual UI (English / Chinese), and optional live menu-bar speed readout.
   - Crash-safe system proxy management with automatic backup & dirty-exit recovery.
   - Least-privilege TUN mode via an isolated privileged helper daemon (`cmd/helper`).
 - **Minimalist Single-Screen Mobile UI (Android, iOS ready)**:
@@ -49,6 +49,21 @@ ui/
   desktop/       Desktop native UI (Main Window + Quick Flyout)
   mobile/        Mobile native UI (Single-screen Material Design 3)
 ```
+
+## Installation
+
+### macOS (Homebrew)
+
+```sh
+brew install --cask magalab/tap/fly
+```
+
+> Since Fly is ad-hoc signed (not notarized by Apple), if macOS Gatekeeper blocks the first launch, allow it in **System Settings > Privacy & Security** or run:
+> ```sh
+> xattr -dr com.apple.quarantine /Applications/Fly.app
+> ```
+
+Prebuilt binaries for macOS, Windows, Linux, and Android are also available on [GitHub Releases](https://github.com/magalab/fly/releases).
 
 ## Quick Start
 
