@@ -1,0 +1,167 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  release-macos:
+    name: Package macOS (arm64)
+    runs-on: macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Download Mihomo core (darwin/arm64)
+        run: ./scripts/build/download-mihomo.sh
+
+      - name: Package Fly.app (ad-hoc signed)
+        run: ./scripts/package/package-darwin.sh
+
+      - name: Create macOS archive
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v0.1.0}"
+          mkdir -p dist-release
+          ditto -c -k --sequesterRsrc --keepParent build/Fly.app "dist-release/Fly-${VERSION}-darwin-arm64.zip"
+
+      - name: Upload macOS release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: dist-release/*
+
+  release-windows:
+    name: Package Windows (amd64)
+    runs-on: windows-2025
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build Fly desktop & helper (Windows amd64)
+        shell: pwsh
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          $ver = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v0.1.0" }
+          New-Item -ItemType Directory -Force -Path build/win, dist-release | Out-Null
+          go build -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/egoist/mygo.production=1" -o build/win/Fly.exe ./cmd/desktop
+          go build -ldflags "-s -w" -o build/win/fly-helper.exe ./cmd/helper
+          Compress-Archive -Path build/win/* -DestinationPath "dist-release/Fly-${ver}-windows-amd64.zip" -Force
+
+      - name: Upload Windows release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: dist-release/*
+
+  release-linux:
+    name: Package Linux (amd64)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Build Fly desktop & helper (Linux amd64)
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v0.1.0}"
+          mkdir -p build/linux dist-release
+          go build -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o build/linux/fly ./cmd/desktop
+          go build -ldflags "-s -w" -o build/linux/fly-helper ./cmd/helper
+          tar -czf "dist-release/Fly-${VERSION}-linux-amd64.tar.gz" -C build/linux .
+
+      - name: Upload Linux release artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-linux
+          path: dist-release/*
+
+  release-android:
+    name: Package Android (arm64-v8a)
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Android NDK 27
+        run: |
+          yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" "ndk;27.3.13750724"
+          echo "ANDROID_NDK_HOME=${ANDROID_HOME}/ndk/27.3.13750724" >> "${GITHUB_ENV}"
+
+      - name: Build Android Mihomo core (16 KB page aligned)
+        run: ./scripts/build/build-mihomo-android.sh
+
+      - name: Build Android APK & AAB
+        run: ./scripts/build/build-android.sh
+
+      - name: Collect Android artifacts
+        run: |
+          VERSION="${GITHUB_REF_NAME:-v0.1.0}"
+          mkdir -p dist-release
+          cp cmd/mobile/dist/android/*.apk "dist-release/Fly-${VERSION}-android-arm64.apk"
+          cp cmd/mobile/dist/android/*.aab "dist-release/Fly-${VERSION}-android-arm64.aab"
+
+      - name: Upload Android release artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: release-android
+          path: dist-release/*
+
+  publish:
+    name: Publish GitHub Release
+    needs: [release-macos, release-windows, release-linux, release-android]
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Download all release artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: artifacts/*
