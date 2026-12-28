@@ -1,6 +1,7 @@
 {
   "name": "fly",
   "displayName": "Fly",
+  "version": "0.1.0",
   "identifier": "tech.lury.fly",
   "icon": "../../resources/icons/fly-fullbleed-1024.png",
   "urlSchemes": [

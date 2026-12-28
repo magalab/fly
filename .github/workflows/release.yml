@@ -31,7 +31,7 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            VERSION="0.2.0"
+            VERSION="0.1.0"
           fi
           FLY_VERSION="${VERSION}" ./scripts/package/package-darwin.sh
 
@@ -40,7 +40,7 @@ jobs:
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            VERSION="0.2.0"
+            VERSION="0.1.0"
           fi
           mkdir -p dist-release
           DMG_STAGE="$(mktemp -d)"
@@ -106,8 +106,9 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           $ver = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "v0.1.0" }
+          $semver = $ver.TrimStart("v")
           New-Item -ItemType Directory -Force -Path build/win, dist-release | Out-Null
-          go build -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/egoist/mygo.production=1" -o build/win/Fly.exe ./cmd/desktop
+          go build -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/egoist/mygo.production=1 -X github.com/magalab/fly/internal/updater.CurrentVersion=$semver" -o build/win/Fly.exe ./cmd/desktop
           go build -ldflags "-s -w" -o build/win/fly-helper.exe ./cmd/helper
           Copy-Item -Path resources/defaults/sample-clash.yaml -Destination build/win/sample-clash.yaml -Force
           Compress-Archive -Path build/win/* -DestinationPath "dist-release/Fly-${ver}-windows-amd64.zip" -Force
@@ -140,8 +141,9 @@ jobs:
           CGO_ENABLED: "0"
         run: |
           VERSION="${GITHUB_REF_NAME:-v0.1.0}"
+          SEMVER="${VERSION#v}"
           mkdir -p build/linux dist-release
-          go build -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o build/linux/fly ./cmd/desktop
+          go build -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1 -X github.com/magalab/fly/internal/updater.CurrentVersion=${SEMVER}" -o build/linux/fly ./cmd/desktop
           go build -ldflags "-s -w" -o build/linux/fly-helper ./cmd/helper
           cp bin/mihomo build/linux/mihomo
           chmod +x build/linux/mihomo

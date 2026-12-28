@@ -257,7 +257,7 @@ func (a *App) showToast(msg string) {
 func (a *App) ready() {
 	// Confirm clean startup so MyGo's signed updater does not roll back this version.
 	mygo.Updater.ConfirmStart()
-	if mygo.Updater.Enabled() && a.svc.Store.Settings().AutoCheckUpdates {
+	if a.svc.Store.Settings().AutoCheckUpdates {
 		go func() {
 			time.Sleep(5 * time.Second)
 			a.checkDesktopUpdate(true)

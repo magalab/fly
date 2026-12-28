@@ -17,9 +17,11 @@ import (
 const (
 	// DefaultGitHubRepo is the upstream repository serving Fly releases.
 	DefaultGitHubRepo = "magalab/fly"
-	// CurrentVersion is the semantic version of this Fly build.
-	CurrentVersion = "0.1.0"
 )
+
+// CurrentVersion is the semantic version of this Fly build.
+// Override at build time via -ldflags "-X github.com/magalab/fly/internal/updater.CurrentVersion=x.y.z".
+var CurrentVersion = "0.1.0"
 
 // Release describes a newer version discovered from GitHub Releases.
 type Release struct {

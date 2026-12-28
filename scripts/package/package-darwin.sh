@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
 APP_NAME="Fly"
 BUNDLE_ID="tech.lury.fly"
-VERSION="${FLY_VERSION:-0.2.0}"
+VERSION="${FLY_VERSION:-0.1.0}"
 APP_DIR="${ROOT_DIR}/build/${APP_NAME}.app"
 CONTENTS="${APP_DIR}/Contents"
 MACOS_DIR="${CONTENTS}/MacOS"
@@ -14,7 +14,7 @@ cd "${ROOT_DIR}"
 
 echo "Building ${APP_NAME} (darwin/arm64, zero-CGO, production)..."
 mkdir -p "${ROOT_DIR}/build"
-CGO_ENABLED=0 go build -trimpath -tags mygo_noinspector -ldflags="-s -w -X github.com/egoist/mygo.production=1" -o "${ROOT_DIR}/build/fly-darwin-arm64" ./cmd/desktop
+CGO_ENABLED=0 go build -trimpath -tags mygo_noinspector -ldflags="-s -w -X github.com/egoist/mygo.production=1 -X github.com/magalab/fly/internal/updater.CurrentVersion=${VERSION}" -o "${ROOT_DIR}/build/fly-darwin-arm64" ./cmd/desktop
 
 echo "Assembling ${APP_DIR} (${BUNDLE_ID})..."
 rm -rf "${APP_DIR}"

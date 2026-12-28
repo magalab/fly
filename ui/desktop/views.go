@@ -12,6 +12,7 @@ import (
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
 	"github.com/magalab/fly/internal/sync/webdav"
+	"github.com/magalab/fly/internal/updater"
 )
 
 func (a *App) dashboardView() {
@@ -559,7 +560,7 @@ func (a *App) settingsView() {
 				if a.logo != nil {
 					ui.Image(a.logo).Style(s.Of(s.Width(20), s.Height(20), s.Radius(5)))
 				}
-				ui.Text("Fly v0.1.0").Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
+				ui.Text("Fly v" + updater.CurrentVersion).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
 				ui.Text("·  Mihomo").Style(mutedStyle)
 				ui.Spacer()
 				ui.Show(func() bool { return a.updateStatus.Get() != "" }, func() {
