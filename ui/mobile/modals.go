@@ -77,7 +77,7 @@ func (a *App) webdavModal() {
 
 			ui.TextInput(a.webdavURLIn).Placeholder("https://dav.example.com/dav").Style(s.Width(s.Fill))
 			ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(s.Fill))
-			ui.TextInput(a.webdavPassIn).Placeholder("Password").Style(s.Width(s.Fill))
+			ui.TextInput(a.webdavPassIn).Password(true).Placeholder("Password").Style(s.Width(s.Fill))
 
 			ui.Row().Style(mRowH).Children(func() {
 				ui.Text(a.syncStatusText).Style(s.Of(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted)))

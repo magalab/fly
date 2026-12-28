@@ -543,7 +543,7 @@ func (a *App) settingsView() {
 				ui.Row().Style(rowHStyle).Children(func() {
 					ui.Text(a.tr("settings.webdav_creds")).Style(s.Width(84))
 					ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(170))
-					ui.TextInput(a.webdavPassIn).Placeholder("Password (OS Keyring)").Style(s.Grow(1))
+					ui.TextInput(a.webdavPassIn).Password(true).Placeholder("Password (OS Keyring)").Style(s.Grow(1))
 				})
 				ui.Row().Style(rowHStyle).Children(func() {
 					a.iconBtn(svgCheck, "settings.save_creds", false, a.saveWebDAVConfig)
