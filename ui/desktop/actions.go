@@ -749,6 +749,58 @@ func formatDelay(ms int) string {
 	return fmt.Sprintf("%d ms", ms)
 }
 
+func formatRelativeTime(t time.Time, lang string) string {
+	if t.IsZero() {
+		return ""
+	}
+	d := time.Since(t)
+	if d < 0 {
+		d = 0
+	}
+	zh := lang == i18n.LangZH
+	switch {
+	case d < time.Minute:
+		if zh {
+			return "刚刚"
+		}
+		return "just now"
+	case d < time.Hour:
+		m := int(d.Minutes())
+		if zh {
+			return fmt.Sprintf("%d分钟前", m)
+		}
+		return fmt.Sprintf("%dm ago", m)
+	case d < 24*time.Hour:
+		h := int(d.Hours())
+		if zh {
+			return fmt.Sprintf("%d小时前", h)
+		}
+		return fmt.Sprintf("%dh ago", h)
+	default:
+		days := int(d.Hours() / 24)
+		if zh {
+			return fmt.Sprintf("%d天前", days)
+		}
+		return fmt.Sprintf("%dd ago", days)
+	}
+}
+
+func compactTraffic(raw string) string {
+	s := strings.TrimSpace(raw)
+	if s == "" {
+		return ""
+	}
+	s = strings.TrimPrefix(s, "已用 ")
+	s = strings.TrimPrefix(s, "Used ")
+	s = strings.ReplaceAll(s, ".00 GB", "G")
+	s = strings.ReplaceAll(s, " GB", "G")
+	s = strings.ReplaceAll(s, ".00 MB", "M")
+	s = strings.ReplaceAll(s, " MB", "M")
+	s = strings.ReplaceAll(s, ".00 TB", "T")
+	s = strings.ReplaceAll(s, " TB", "T")
+	return s
+}
+
 func formatSize(b int64) string {
 	const (
 		kb = 1024.0

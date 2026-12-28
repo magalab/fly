@@ -356,7 +356,7 @@ func (a *App) flyoutView() {
 						})))
 						ui.Column().Style(s.Of(s.Grow(1), s.Gap(1))).Children(func() {
 							ui.Text(p.Name).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
-							if traffic := p.Metadata["traffic_summary"]; traffic != "" {
+							if traffic := compactTraffic(p.Metadata["traffic_summary"]); traffic != "" {
 								ui.Text(traffic).Style(captionTiny)
 							}
 						})

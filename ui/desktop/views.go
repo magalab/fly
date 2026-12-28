@@ -345,12 +345,12 @@ func (a *App) profilesView() {
 								})
 							})
 
-							meta := fmt.Sprintf("更新于 %s", p.LastUpdated.Format("2006-01-02 15:04"))
-							if traffic := p.Metadata["traffic_summary"]; traffic != "" {
-								meta += "  ·  " + traffic
+							meta := formatRelativeTime(p.LastUpdated, a.lang.Get())
+							if traffic := compactTraffic(p.Metadata["traffic_summary"]); traffic != "" {
+								meta += " · " + traffic
 							}
 							if exp := p.Metadata["expire_at"]; exp != "" {
-								meta += "  ·  到期 " + exp
+								meta += " · " + exp
 							}
 							ui.Text(meta).Style(mutedStyle)
 						})
