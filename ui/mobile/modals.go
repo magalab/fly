@@ -36,11 +36,20 @@ func (a *App) subscriptionModal() {
 				a.m3IconBtn(svgClose, nil, false, func() { a.showSubModal.Set(false) })
 			})
 
-			ui.TextInput(a.subNameIn).Placeholder("Name / 名称").Style(s.Width(s.Fill))
+			// Soft Material 3 tonal input for Name
+			a.m3ModalInput(a.subNameIn, "Name / 名称", false)
 
 			ui.Show(func() bool { return !a.modalIsLocal.Get() }, func() {
 				ui.Row().Style(mRowH).Children(func() {
-					ui.TextInput(a.subURLIn).Placeholder("https://...").Style(s.Grow(1))
+					ui.Row().Style(s.Of(
+						s.Direction(s.Horizontal), s.Grow(1),
+						s.PaddingX(12), s.PaddingY(4), s.Radius(14),
+						s.Align(s.Center), s.Background(a.surfaceContainerHigh),
+					)).Children(func() {
+						ui.TextInput(a.subURLIn).Placeholder("https://...").Style(s.Of(
+							s.Grow(1), s.Background(mClear), s.BorderWidth(0),
+						))
+					})
 					if a.scanQR != nil {
 						a.m3ActionTonalBtn(svgQRCode, func() bool { return a.busyQR.Get() }, a.scanSubscriptionQR)
 					}
@@ -75,9 +84,9 @@ func (a *App) webdavModal() {
 				a.m3IconBtn(svgClose, nil, false, func() { a.showWebDAVModal.Set(false) })
 			})
 
-			ui.TextInput(a.webdavURLIn).Placeholder("https://dav.example.com/dav").Style(s.Width(s.Fill))
-			ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(s.Fill))
-			ui.TextInput(a.webdavPassIn).Password(true).Placeholder("Password").Style(s.Width(s.Fill))
+			a.m3ModalInput(a.webdavURLIn, "https://dav.example.com/dav", false)
+			a.m3ModalInput(a.webdavUserIn, "Username", false)
+			a.m3ModalInput(a.webdavPassIn, "Password", true)
 
 			ui.Row().Style(mRowH).Children(func() {
 				ui.Text(a.syncStatusText).Style(s.Of(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
@@ -86,9 +95,21 @@ func (a *App) webdavModal() {
 			})
 
 			ui.Show(a.syncConflict, func() {
-				ui.Row().Style(mRowH).Children(func() {
-					ui.PrimaryButton(a.tr("settings.keep_local")).Style(s.Grow(1)).OnClick(func() { a.doSync(webdav.StrategyKeepLocal) })
-					ui.Button(a.tr("settings.keep_remote")).Style(s.Grow(1)).OnClick(func() { a.doSync(webdav.StrategyKeepRemote) })
+				ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.PaddingTop(2), s.Gap(8))).Children(func() {
+					ui.Row().Style(s.Of(
+						s.Grow(1), s.PaddingY(9), s.Radius(14),
+						s.Align(s.Center), s.Justify(s.Center),
+						s.Background(a.accentPrimary), s.TextColor(a.onPrimary),
+					)).OnClick(func() { a.doSync(webdav.StrategyKeepLocal) }).Children(func() {
+						ui.Text(a.tr("settings.keep_local")).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
+					})
+					ui.Row().Style(s.Of(
+						s.Grow(1), s.PaddingY(9), s.Radius(14),
+						s.Align(s.Center), s.Justify(s.Center),
+						s.Background(a.surfaceContainerHigh), s.TextColor(s.Palette.Text),
+					)).OnClick(func() { a.doSync(webdav.StrategyKeepRemote) }).Children(func() {
+						ui.Text(a.tr("settings.keep_remote")).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
+					})
 				})
 			})
 		})
@@ -241,6 +262,20 @@ func (a *App) nodeCard(p ProxyItem) {
 }
 
 // --- Material 3 Button Primitives ---
+
+func (a *App) m3ModalInput(sig *ui.Signal[string], placeholder string, isPassword bool) {
+	ui.Row().Style(s.Of(
+		s.Direction(s.Horizontal), s.Width(s.Fill),
+		s.PaddingX(12), s.PaddingY(4), s.Radius(14),
+		s.Align(s.Center), s.Background(a.surfaceContainerHigh),
+	)).Children(func() {
+		inp := ui.TextInput(sig).Placeholder(placeholder)
+		if isPassword {
+			inp = inp.Password(true)
+		}
+		inp.Style(s.Of(s.Grow(1), s.Background(mClear), s.BorderWidth(0)))
+	})
+}
 
 func (a *App) tr(key string) func() string {
 	return func() string { return i18n.T(a.lang.Get(), key) }

@@ -791,6 +791,11 @@ func (a *App) installMobileUpdate(rel *updater.Release) {
 }
 
 func (a *App) doSync(strategy webdav.Strategy) {
+	if a.lang.Peek() == i18n.LangZH {
+		a.syncStatusText.Set("正在同步…")
+	} else {
+		a.syncStatusText.Set("Syncing…")
+	}
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
 		defer cancel()
