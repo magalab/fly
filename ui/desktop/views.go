@@ -54,7 +54,9 @@ func (a *App) dashboardView() {
 							}
 							return i18n.T(a.lang.Get(), "status.engine_stopped")
 						}).Style(s.Of(s.FontSize(18), s.FontWeight(s.Bold)))
-						ui.Text(a.engineMeta).Style(mutedStyle)
+						ui.Show(a.engineRunning, func() {
+							ui.Text(a.engineMeta).Style(mutedStyle)
+						})
 					})
 					ui.Row().Style(s.Of(
 						s.Width(36), s.Height(36), s.Radius(10),
@@ -119,21 +121,12 @@ func (a *App) dashboardView() {
 							return i18n.T(a.lang.Get(), "status.enable")
 						}).Disabled(func() bool { return !a.engineRunning.Get() && !a.sysProxyOn.Get() }).OnClick(a.toggleSystemProxy)
 					})
-					ui.Text(func() string {
-						if a.sysProxyOn.Get() {
-							return i18n.T(a.lang.Get(), "dash.sysproxy_on_desc")
-						}
-						return i18n.T(a.lang.Get(), "dash.sysproxy_off_desc")
-					}).Style(mutedStyle)
 				})
 
 				// TUN Mode Card
 				ui.Column().Style(s.Of(halfCardStyle, a.cardSurface())).Children(func() {
 					ui.Row().Style(rowHStyle).Children(func() {
-						ui.Column().Style(s.Of(s.Grow(1), s.Gap(2))).Children(func() {
-							ui.Text(a.tr("dash.tun_title")).Style(secTitle)
-							ui.Text(a.tr("dash.tun_sub")).Style(captionTiny)
-						})
+						ui.Text(a.tr("dash.tun_title")).Style(s.Of(secTitle, s.Grow(1)))
 						ui.Button(func() string {
 							if a.tunActive.Get() {
 								return i18n.T(a.lang.Get(), "status.disable")
