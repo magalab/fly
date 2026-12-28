@@ -1,0 +1,152 @@
+package com.github.magalab.fly.modules.flyvpn
+
+import android.Manifest
+import android.app.Activity
+import android.content.Intent
+import android.net.VpnService
+import android.os.Build
+import android.os.Handler
+import android.os.Looper
+import com.google.zxing.integration.android.IntentIntegrator
+import dev.mygo.PluginHost
+import java.util.concurrent.CompletableFuture
+import java.util.concurrent.TimeUnit
+
+fun makeVPN(): VPN = AndroidVPN()
+
+private class AndroidVPN : VPN {
+
+    private val mainHandler = Handler(Looper.getMainLooper())
+
+    override fun nativeLibDir(): String {
+        return PluginHost.context.applicationInfo.nativeLibraryDir
+    }
+
+    override fun dataDir(): String {
+        return PluginHost.context.filesDir.absolutePath
+    }
+
+    override fun startTunnel(mtu: Int): Int {
+        val ctx = PluginHost.context
+
+        // 1. Ensure Android VPN permission is granted (prompts system dialog if needed).
+        val prepareIntent = VpnService.prepare(ctx)
+        if (prepareIntent != null) {
+            val permFuture = CompletableFuture<Boolean>()
+            mainHandler.post {
+                try {
+                    PluginHost.startForResult(prepareIntent) { resultCode, _ ->
+                        permFuture.complete(resultCode == Activity.RESULT_OK)
+                    }
+                } catch (t: Throwable) {
+                    permFuture.completeExceptionally(t)
+                }
+            }
+            val granted = try {
+                permFuture.get(60, TimeUnit.SECONDS)
+            } catch (t: Throwable) {
+                throw IllegalStateException("VPN permission request failed: ${t.message}", t)
+            }
+            if (!granted) {
+                throw IllegalStateException("VPN permission denied by user")
+            }
+        }
+
+        // 2. Start FlyVpnService and await the established TUN file descriptor.
+        val fdFuture = CompletableFuture<Int>()
+        FlyVpnService.pendingStart.getAndSet(fdFuture)?.cancel(true)
+
+        val startIntent = Intent(ctx, FlyVpnService::class.java).apply {
+            action = FlyVpnService.ACTION_START
+            putExtra(FlyVpnService.EXTRA_MTU, if (mtu > 0) mtu else 9000)
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            ctx.startForegroundService(startIntent)
+        } else {
+            ctx.startService(startIntent)
+        }
+
+        val fd = try {
+            fdFuture.get(15, TimeUnit.SECONDS)
+        } catch (t: Throwable) {
+            FlyVpnService.pendingStart.compareAndSet(fdFuture, null)
+            throw IllegalStateException("Failed to establish VPN tunnel: ${t.message}", t)
+        }
+        if (fd <= 0) {
+            throw IllegalStateException("Invalid TUN fd: $fd")
+        }
+        return fd
+    }
+
+    override fun stopTunnel() {
+        FlyVpnService.activeInstance?.stopTunnel()
+        val ctx = PluginHost.context
+        val stopIntent = Intent(ctx, FlyVpnService::class.java).apply {
+            action = FlyVpnService.ACTION_STOP
+        }
+        try {
+            ctx.startService(stopIntent)
+        } catch (_: Throwable) {
+            // Service may already be stopped.
+        }
+    }
+
+    override fun isRunning(): Boolean {
+        return FlyVpnService.activeFd > 0
+    }
+
+    override fun scanQRCode(): String {
+        // 1. Request camera permission on main thread if not already granted.
+        val permFuture = CompletableFuture<Boolean>()
+        mainHandler.post {
+            try {
+                PluginHost.requestPermissions(arrayOf(Manifest.permission.CAMERA)) { granted ->
+                    permFuture.complete(granted)
+                }
+            } catch (t: Throwable) {
+                permFuture.completeExceptionally(t)
+            }
+        }
+        val granted = try {
+            permFuture.get(60, TimeUnit.SECONDS)
+        } catch (t: Throwable) {
+            throw IllegalStateException("Camera permission failed: ${t.message}", t)
+        }
+        if (!granted) {
+            throw IllegalStateException("Camera permission denied")
+        }
+
+        // 2. Launch ZXing embedded QR scanner Activity.
+        val scanFuture = CompletableFuture<String>()
+        mainHandler.post {
+            try {
+                val act = PluginHost.activity
+                if (act == null) {
+                    scanFuture.complete("")
+                    return@post
+                }
+                val scanIntent = IntentIntegrator(act)
+                    .setDesiredBarcodeFormats(IntentIntegrator.QR_CODE)
+                    .setPrompt("")
+                    .setBeepEnabled(false)
+                    .setOrientationLocked(false)
+                    .createScanIntent()
+                PluginHost.startForResult(scanIntent) { resultCode, data ->
+                    if (resultCode != Activity.RESULT_OK || data == null) {
+                        scanFuture.complete("")
+                        return@startForResult
+                    }
+                    val parsed = IntentIntegrator.parseActivityResult(resultCode, data)
+                    scanFuture.complete(parsed?.contents.orEmpty())
+                }
+            } catch (t: Throwable) {
+                scanFuture.completeExceptionally(t)
+            }
+        }
+        return try {
+            scanFuture.get(120, TimeUnit.SECONDS)
+        } catch (t: Throwable) {
+            throw IllegalStateException("QR scan failed: ${t.message}", t)
+        }
+    }
+}

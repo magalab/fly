@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+  <defs>
+    <linearGradient id="fly-bg" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1D4ED8"/>
+      <stop offset="55%" stop-color="#0284C7"/>
+      <stop offset="100%" stop-color="#38BDF8"/>
+    </linearGradient>
+    <linearGradient id="fly-trail" x1="0%" y1="100%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0"/>
+      <stop offset="45%" stop-color="#FFFFFF" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.92"/>
+    </linearGradient>
+    <filter id="plane-shadow" x="-15%" y="-15%" width="130%" height="130%">
+      <feDropShadow dx="0" dy="18" stdDeviation="20" flood-color="#0C2A6E" flood-opacity="0.28"/>
+    </filter>
+  </defs>
+
+  <!-- Squircle background -->
+  <rect x="0" y="0" width="1024" height="1024" rx="228" fill="url(#fly-bg)"/>
+
+  <!-- Subtle flight arc -->
+  <path d="M 188 796 C 284 742, 368 674, 456 588"
+        fill="none"
+        stroke="url(#fly-trail)"
+        stroke-width="34"
+        stroke-linecap="round"/>
+
+  <!-- Geometric taking-off airplane silhouette pointing upper-right -->
+  <g filter="url(#plane-shadow)">
+    <path d="M 792 228
+             C 806 223, 819 236, 813 250
+             L 628 732
+             C 621 750, 597 752, 587 736
+             L 492 586
+             L 338 502
+             C 321 493, 323 468, 341 461
+             L 792 228 Z"
+          fill="#FFFFFF"/>
+    <!-- Subtle inner fold for aerodynamic depth -->
+    <path d="M 798 238 L 492 586 L 552 680 L 584 562 Z"
+          fill="#DBEAFE"
+          opacity="0.72"/>
+  </g>
+</svg>

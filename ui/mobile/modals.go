@@ -1,0 +1,352 @@
+package mobile
+
+import (
+	"strings"
+
+	s "github.com/egoist/mygo/style"
+	"github.com/egoist/mygo/ui"
+	"github.com/magalab/fly/internal/i18n"
+	"github.com/magalab/fly/internal/sync/webdav"
+)
+
+func (a *App) subscriptionModal() {
+	ui.Column().Style(s.Of(
+		s.Position(s.Absolute), s.Insets(0),
+		s.Background(mScrim),
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(20),
+	)).Children(func() {
+		ui.Column().Style(s.Of(
+			s.Width(s.Fill), s.Padding(18), s.Radius(24), s.Gap(12),
+			a.m3Card(),
+		)).Children(func() {
+			ui.Row().Style(mRowH).Children(func() {
+				ui.Text(func() string {
+					if a.modalEditID.Get() != "" {
+						if a.lang.Get() == i18n.LangZH {
+							return "编辑订阅"
+						}
+						return "Edit Subscription"
+					}
+					if a.lang.Get() == i18n.LangZH {
+						return "添加订阅"
+					}
+					return "Add Subscription"
+				}).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold)))
+				ui.Spacer()
+				a.m3IconBtn(svgClose, nil, false, func() { a.showSubModal.Set(false) })
+			})
+
+			ui.TextInput(a.subNameIn).Placeholder("Name / 名称").Style(s.Width(s.Fill))
+
+			ui.Show(func() bool { return !a.modalIsLocal.Get() }, func() {
+				ui.Row().Style(mRowH).Children(func() {
+					ui.TextInput(a.subURLIn).Placeholder("https://...").Style(s.Grow(1))
+					if a.scanQR != nil {
+						a.m3ActionTonalBtn(svgQRCode, func() bool { return a.busyQR.Get() }, a.scanSubscriptionQR)
+					}
+				})
+			})
+
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.PaddingTop(4), s.Gap(8))).Children(func() {
+				ui.Spacer()
+				a.m3TonalIconBtn(svgClose, func() { a.showSubModal.Set(false) })
+				a.m3ActionPrimaryBtn(svgCheck, func() bool { return a.busyAdd.Get() }, a.submitSubModal)
+			})
+		})
+	})
+}
+
+// --- Modal Dialog 2: WebDAV Sync ---
+
+func (a *App) webdavModal() {
+	ui.Column().Style(s.Of(
+		s.Position(s.Absolute), s.Insets(0),
+		s.Background(mScrim),
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(20),
+	)).Children(func() {
+		ui.Column().Style(s.Of(
+			s.Width(s.Fill), s.Padding(18), s.Radius(24), s.Gap(12),
+			a.m3Card(),
+		)).Children(func() {
+			ui.Row().Style(mRowH).Children(func() {
+				ui.Icon(svgCloud).Style(s.Of(s.Width(18), s.Height(18), s.TextColor(a.accentPrimary)))
+				ui.Text("WebDAV").Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold)))
+				ui.Spacer()
+				a.m3IconBtn(svgClose, nil, false, func() { a.showWebDAVModal.Set(false) })
+			})
+
+			ui.TextInput(a.webdavURLIn).Placeholder("https://dav.example.com/dav").Style(s.Width(s.Fill))
+			ui.TextInput(a.webdavUserIn).Placeholder("Username").Style(s.Width(s.Fill))
+			ui.TextInput(a.webdavPassIn).Placeholder("Password").Style(s.Width(s.Fill))
+
+			ui.Row().Style(mRowH).Children(func() {
+				ui.Text(a.syncStatusText).Style(s.Of(s.Grow(1), s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+				a.m3TonalIconBtn(svgCheck, a.saveWebDAV)
+				a.m3PrimaryIconBtn(svgCloud, func() { a.doSync(webdav.StrategyAuto) })
+			})
+
+			ui.Show(a.syncConflict, func() {
+				ui.Row().Style(mRowH).Children(func() {
+					ui.PrimaryButton(a.tr("settings.keep_local")).Style(s.Grow(1)).OnClick(func() { a.doSync(webdav.StrategyKeepLocal) })
+					ui.Button(a.tr("settings.keep_remote")).Style(s.Grow(1)).OnClick(func() { a.doSync(webdav.StrategyKeepRemote) })
+				})
+			})
+		})
+	})
+}
+
+// --- Modal Dialog 3: About Fly ---
+
+func (a *App) aboutModal() {
+	ui.Column().Style(s.Of(
+		s.Position(s.Absolute), s.Insets(0),
+		s.Background(mScrim),
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(24),
+	)).Children(func() {
+		ui.Column().Style(s.Of(
+			s.Width(s.Fill), s.Padding(20), s.Radius(24), s.Gap(12),
+			s.Align(s.Center),
+			a.m3Card(),
+		)).Children(func() {
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center))).Children(func() {
+				ui.Spacer()
+				a.m3IconBtn(svgClose, nil, false, func() { a.showAboutModal.Set(false) })
+			})
+			if a.logo != nil {
+				ui.Image(a.logo).Style(s.Of(s.Width(56), s.Height(56), s.Radius(14)))
+			}
+			ui.Text("Fly").Style(s.Of(s.FontSize(20), s.FontWeight(s.Bold)))
+			ui.Text(func() string {
+				if v := a.statusText.Get(); v != "" {
+					return "v0.1.0 · Mihomo " + v
+				}
+				return "v0.1.0 · Mihomo Meta Core"
+			}).Style(mMuted)
+			ui.Text(func() string {
+				if a.lang.Get() == i18n.LangZH {
+					return "原生跨平台代理客户端 · 开源免费"
+				}
+				return "Native cross-platform proxy client · Open source"
+			}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.PaddingBottom(6)))
+		})
+	})
+}
+
+// --- Node Card Primitives ---
+
+func (a *App) nodeCardRow(r proxyPair) {
+	ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Gap(8))).Children(func() {
+		a.nodeCard(r.Left)
+		if r.Right != nil {
+			a.nodeCard(*r.Right)
+		} else {
+			ui.Box().Style(s.Grow(1))
+		}
+	})
+}
+
+func (a *App) nodeCard(p ProxyItem) {
+	isAuto := isAutoSelectNode(p)
+	ui.Column().Style(s.Of(
+		s.Grow(1), s.Width(0), s.Padding(12), s.Radius(16), s.Gap(8),
+		s.BorderWidth(1),
+		s.Background(func() s.Color {
+			if p.Active {
+				return a.accentContainer()
+			}
+			return a.surfaceContainer()
+		}),
+		s.BorderColor(func() s.Color {
+			if p.Active {
+				return a.accentPrimary()
+			}
+			return a.outlineVariant()
+		}),
+	)).OnClick(func() { a.selectNode(p.Name) }).Children(func() {
+		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center), s.Gap(5))).Children(func() {
+			if isAuto {
+				ui.Icon(svgSparkles).Style(s.Of(
+					s.Width(13), s.Height(13),
+					s.TextColor(func() s.Color {
+						if p.Active {
+							return a.accentOnContainer()
+						}
+						return a.accentPrimary()
+					}),
+				))
+			}
+			ui.Text(p.Name).Style(s.Of(
+				s.Grow(1), s.FontSize(13), s.FontWeight(s.Semibold),
+				s.TextColor(func() s.Color {
+					if p.Active {
+						return a.accentOnContainer()
+					}
+					return s.Palette.Text
+				}),
+			))
+			if p.Active {
+				ui.Icon(svgCheck).Style(s.Of(s.Width(14), s.Height(14), s.TextColor(a.accentOnContainer)))
+			}
+		})
+
+		ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center))).Children(func() {
+			proto := strings.TrimSpace(p.Type)
+			if proto == "" {
+				proto = "Proxy"
+			}
+			ui.Text(proto).Style(s.Of(
+				s.FontSize(10), s.FontWeight(s.Semibold),
+				s.TextColor(func() s.Color {
+					if p.Active {
+						return a.accentOnContainer()
+					}
+					return s.Palette.TextMuted
+				}),
+			))
+			ui.Spacer()
+			ui.Text(formatDelay(p.DelayMs)).Style(delayStyle(p.DelayMs))
+		})
+	})
+}
+
+// --- Material 3 Button Primitives ---
+
+func (a *App) tr(key string) func() string {
+	return func() string { return i18n.T(a.lang.Get(), key) }
+}
+
+func (a *App) m3TopIconBtn(svg *ui.SVG, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(34), s.Height(34), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(a.surfaceContainerHigh),
+		s.TextColor(a.accentPrimary),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(16), s.Height(16)))
+	})
+}
+
+func (a *App) m3IconBtn(svg *ui.SVG, active func() bool, danger bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(34), s.Height(34), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if active != nil && active() {
+				return a.accentContainer()
+			}
+			return mClear
+		}),
+		s.TextColor(func() s.Color {
+			if danger {
+				return s.Palette.Danger
+			}
+			if active != nil && active() {
+				return a.accentOnContainer()
+			}
+			return s.Palette.TextMuted
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(17), s.Height(17)))
+	})
+}
+
+func (a *App) m3NodeActionBtn(svg *ui.SVG, active func() bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(28), s.Height(28), s.Radius(9),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if active != nil && active() {
+				return a.accentContainer()
+			}
+			return mClear
+		}),
+		s.TextColor(func() s.Color {
+			if active != nil && active() {
+				return a.accentOnContainer()
+			}
+			return s.Palette.TextMuted
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(15), s.Height(15)))
+	})
+}
+
+func (a *App) m3CompactIconBtn(svg *ui.SVG, danger bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(26), s.Height(26), s.Radius(8),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.TextColor(func() s.Color {
+			if danger {
+				return s.Palette.Danger
+			}
+			return s.Palette.TextMuted
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(14), s.Height(14)))
+	})
+}
+
+func (a *App) m3TonalIconBtn(svg *ui.SVG, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(36), s.Height(36), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(a.surfaceContainerHigh),
+		s.TextColor(a.accentPrimary),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(17), s.Height(17)))
+	})
+}
+
+func (a *App) m3ActionTonalBtn(svg *ui.SVG, busy func() bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(36), s.Height(36), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if busy != nil && busy() {
+				return a.accentContainer()
+			}
+			return a.surfaceContainerHigh()
+		}),
+		s.TextColor(func() s.Color {
+			if busy != nil && busy() {
+				return a.accentOnContainer()
+			}
+			return a.accentPrimary()
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(17), s.Height(17)))
+	})
+}
+
+func (a *App) m3ActionPrimaryBtn(svg *ui.SVG, busy func() bool, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(36), s.Height(36), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(func() s.Color {
+			if busy != nil && busy() {
+				return a.accentContainer()
+			}
+			return a.accentPrimary()
+		}),
+		s.TextColor(func() s.Color {
+			if busy != nil && busy() {
+				return a.accentOnContainer()
+			}
+			return a.onPrimary()
+		}),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(17), s.Height(17)))
+	})
+}
+
+func (a *App) m3PrimaryIconBtn(svg *ui.SVG, onClick func()) {
+	ui.Row().Style(s.Of(
+		s.Width(36), s.Height(36), s.Radius(12),
+		s.Align(s.Center), s.Justify(s.Center),
+		s.Background(a.accentPrimary), s.TextColor(a.onPrimary),
+	)).OnClick(onClick).Children(func() {
+		ui.Icon(svg).Style(s.Of(s.Width(17), s.Height(17)))
+	})
+}
+
+// --- Ordering & Grouping Helpers ---

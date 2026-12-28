@@ -1,0 +1,16 @@
+mixed-port: 17890
+allow-lan: false
+mode: rule
+log-level: info
+
+proxies: []
+
+proxy-groups:
+  - name: PROXY
+    type: select
+    proxies:
+      - DIRECT
+      - REJECT
+
+rules:
+  - MATCH,PROXY

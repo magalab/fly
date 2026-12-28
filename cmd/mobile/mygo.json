@@ -1,0 +1,15 @@
+{
+  "name": "fly",
+  "displayName": "Fly",
+  "identifier": "tech.lury.fly",
+  "icon": "../../resources/icons/fly-fullbleed-1024.png",
+  "urlSchemes": [
+    "fly"
+  ],
+  "android": {
+    "extractNativeLibs": true,
+    "abis": [
+      "arm64"
+    ]
+  }
+}

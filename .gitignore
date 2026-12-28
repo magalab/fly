@@ -1,0 +1,38 @@
+# Build outputs & distributions
+/build/
+/bin/
+dist/
+*.app/
+*.dmg
+*.exe
+*.apk
+*.aab
+*.ipa
+*.xcarchive/
+
+# MyGo generated mobile host projects & Gradle caches
+.mygo/
+.gradle/
+modules/*/kotlin/build/
+local.properties
+
+# Compiled / downloaded proxy core binaries (reproducible via scripts/build/)
+/mihomo
+/mihomo.exe
+**/jniLibs/**/libmihomo.so
+
+# Local runtime & scratch
+/tmp/
+/runtime-data/
+
+# Signing keys & secrets
+*.keystore
+*.jks
+*.p12
+*.mobileprovision
+
+# OS & IDE
+.DS_Store
+.idea/
+.vscode/
+*.swp
