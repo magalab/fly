@@ -20,4 +20,10 @@ type VPN interface {
 	ScanQRCode() (string, error)
 	// InstallAPK launches Android's package installer for a downloaded APK file.
 	InstallAPK(apkPath string) error
+	// SaveSecret encrypts and stores a secret in Android Keystore-backed preferences.
+	SaveSecret(key, value string) error
+	// LoadSecret decrypts and returns a secret (empty string if not found).
+	LoadSecret(key string) (string, error)
+	// DeleteSecret removes a stored secret.
+	DeleteSecret(key string) error
 }

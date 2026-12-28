@@ -11,8 +11,32 @@ import (
 
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/engine/mihomo"
+	"github.com/magalab/fly/internal/keyring"
 	"github.com/magalab/fly/modules/flyvpn"
 )
+
+type androidKeyringBridge struct {
+	vpn flyvpn.VPN
+}
+
+func (b androidKeyringBridge) Set(service, account, secret string) error {
+	return b.vpn.SaveSecret(service+":"+account, secret)
+}
+
+func (b androidKeyringBridge) Get(service, account string) (string, error) {
+	v, err := b.vpn.LoadSecret(service + ":" + account)
+	if err != nil {
+		return "", err
+	}
+	if v == "" {
+		return "", keyring.ErrNotFound
+	}
+	return v, nil
+}
+
+func (b androidKeyringBridge) Delete(service, account string) error {
+	return b.vpn.DeleteSecret(service + ":" + account)
+}
 
 type androidVPNEngine struct {
 	*mihomo.SubprocessAdapter
@@ -52,6 +76,7 @@ func initMobilePlatform() (dataDir string, mihomoBin string, engine adapter.Engi
 	}
 
 	if vpn != nil {
+		keyring.RegisterAndroidBridge(androidKeyringBridge{vpn: vpn})
 		if dir, err := vpn.DataDir(); err == nil && dir != "" {
 			dataDir = filepath.Join(dir, "fly")
 		}

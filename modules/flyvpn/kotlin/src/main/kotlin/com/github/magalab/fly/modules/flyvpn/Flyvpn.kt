@@ -2,17 +2,26 @@ package com.github.magalab.fly.modules.flyvpn
 
 import android.Manifest
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
 import androidx.core.content.FileProvider
 import com.google.zxing.integration.android.IntentIntegrator
 import dev.mygo.PluginHost
 import java.io.File
+import java.security.KeyStore
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
 
 fun makeVPN(): VPN = AndroidVPN()
 
@@ -167,6 +176,58 @@ private class AndroidVPN : VPN {
         mainHandler.post {
             ctx.startActivity(intent)
         }
+    }
+
+    private fun getOrCreateAesKey(): SecretKey {
+        val alias = "fly_secrets_aes_key"
+        val ks = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (ks.getKey(alias, null) as? SecretKey)?.let { return it }
+
+        val keyGen = KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore")
+        val spec = KeyGenParameterSpec.Builder(
+            alias,
+            KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT
+        )
+            .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+            .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+            .setKeySize(256)
+            .build()
+        keyGen.init(spec)
+        return keyGen.generateKey()
+    }
+
+    override fun saveSecret(key: String, value: String) {
+        val prefs = PluginHost.context.getSharedPreferences("fly_secrets", Context.MODE_PRIVATE)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE, getOrCreateAesKey())
+        val iv = cipher.iv
+        val ct = cipher.doFinal(value.toByteArray(Charsets.UTF_8))
+        val combined = ByteArray(iv.size + ct.size)
+        System.arraycopy(iv, 0, combined, 0, iv.size)
+        System.arraycopy(ct, 0, combined, iv.size, ct.size)
+        val encoded = Base64.encodeToString(combined, Base64.NO_WRAP)
+        prefs.edit().putString(key, encoded).apply()
+    }
+
+    override fun loadSecret(key: String): String {
+        val prefs = PluginHost.context.getSharedPreferences("fly_secrets", Context.MODE_PRIVATE)
+        val encoded = prefs.getString(key, null) ?: return ""
+        return try {
+            val combined = Base64.decode(encoded, Base64.NO_WRAP)
+            if (combined.size <= 12) return ""
+            val iv = combined.copyOfRange(0, 12)
+            val ct = combined.copyOfRange(12, combined.size)
+            val cipher = Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE, getOrCreateAesKey(), GCMParameterSpec(128, iv))
+            String(cipher.doFinal(ct), Charsets.UTF_8)
+        } catch (_: Throwable) {
+            ""
+        }
+    }
+
+    override fun deleteSecret(key: String) {
+        val prefs = PluginHost.context.getSharedPreferences("fly_secrets", Context.MODE_PRIVATE)
+        prefs.edit().remove(key).apply()
     }
 }
 
