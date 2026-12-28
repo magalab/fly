@@ -7,6 +7,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"sync"
 	"time"
@@ -80,25 +81,35 @@ func (s *Service) HandleUnexpectedKernelExit(_ error) {
 	}
 }
 
-// ResolveMihomoBinary locates the Mihomo binary from configured path, app bundle Resources,
-// env MIHOMO_BIN, ./bin/mihomo, or PATH.
+// ResolveMihomoBinary locates the Mihomo binary from configured path, executable directory
+// (Windows/Linux portable archives), macOS app bundle Resources, env MIHOMO_BIN, ./bin, or PATH.
 func (s *Service) ResolveMihomoBinary() string {
+	binName := "mihomo"
+	if runtime.GOOS == "windows" {
+		binName = "mihomo.exe"
+	}
 	if s.MihomoBin != "" && fileExists(s.MihomoBin) {
 		return s.MihomoBin
 	}
 	if exe, err := os.Executable(); err == nil {
-		bundleBin := filepath.Join(filepath.Dir(exe), "..", "Resources", "bin", "mihomo")
-		if fileExists(bundleBin) {
-			return bundleBin
+		exeDir := filepath.Dir(exe)
+		for _, candidate := range []string{
+			filepath.Join(exeDir, binName),
+			filepath.Join(exeDir, "bin", binName),
+			filepath.Join(exeDir, "..", "Resources", "bin", binName),
+		} {
+			if fileExists(candidate) {
+				return candidate
+			}
 		}
 	}
 	if envBin := os.Getenv("MIHOMO_BIN"); envBin != "" && fileExists(envBin) {
 		return envBin
 	}
-	if local := filepath.Join("bin", "mihomo"); fileExists(local) {
+	if local := filepath.Join("bin", binName); fileExists(local) {
 		return local
 	}
-	if p, err := exec.LookPath("mihomo"); err == nil {
+	if p, err := exec.LookPath(binName); err == nil {
 		return p
 	}
 	return ""

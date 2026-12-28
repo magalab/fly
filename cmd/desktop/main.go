@@ -82,7 +82,11 @@ func resolveDataDir(fallbackWD string) string {
 func candidateSamplePaths(wd string) []string {
 	paths := []string{filepath.Join(wd, "resources", "defaults", "sample-clash.yaml")}
 	if exe, err := os.Executable(); err == nil {
-		paths = append(paths, filepath.Join(filepath.Dir(exe), "..", "Resources", "sample-clash.yaml"))
+		exeDir := filepath.Dir(exe)
+		paths = append(paths,
+			filepath.Join(exeDir, "sample-clash.yaml"),
+			filepath.Join(exeDir, "..", "Resources", "sample-clash.yaml"),
+		)
 	}
 	return paths
 }

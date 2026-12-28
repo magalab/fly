@@ -83,6 +83,23 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Download Mihomo core (windows/amd64)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          New-Item -ItemType Directory -Force -Path build/win, build/mihomo-tmp | Out-Null
+          $latest = Invoke-RestMethod -Uri "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" -Headers @{ "User-Agent" = "fly-release" }
+          $tag = $latest.tag_name
+          $zipPath = "build/mihomo-tmp/mihomo.zip"
+          $url = "https://github.com/MetaCubeX/mihomo/releases/download/$tag/mihomo-windows-amd64-$tag.zip"
+          Write-Host "Downloading $url..."
+          Invoke-WebRequest -Uri $url -OutFile $zipPath
+          Expand-Archive -Path $zipPath -DestinationPath build/mihomo-tmp/out -Force
+          $exe = Get-ChildItem -Path build/mihomo-tmp/out -Filter "*.exe" -Recurse | Select-Object -First 1
+          if (-not $exe) { throw "mihomo.exe not found in archive" }
+          Copy-Item -Path $exe.FullName -Destination "build/win/mihomo.exe" -Force
+          & build/win/mihomo.exe -v
+
       - name: Build Fly desktop & helper (Windows amd64)
         shell: pwsh
         env:
@@ -92,6 +109,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path build/win, dist-release | Out-Null
           go build -tags mygo_noinspector -ldflags "-s -w -H=windowsgui -X github.com/egoist/mygo.production=1" -o build/win/Fly.exe ./cmd/desktop
           go build -ldflags "-s -w" -o build/win/fly-helper.exe ./cmd/helper
+          Copy-Item -Path resources/defaults/sample-clash.yaml -Destination build/win/sample-clash.yaml -Force
           Compress-Archive -Path build/win/* -DestinationPath "dist-release/Fly-${ver}-windows-amd64.zip" -Force
 
       - name: Upload Windows release artifact
@@ -114,6 +132,9 @@ jobs:
           go-version-file: go.mod
           cache: true
 
+      - name: Download Mihomo core (linux/amd64)
+        run: ./scripts/build/download-mihomo.sh
+
       - name: Build Fly desktop & helper (Linux amd64)
         env:
           CGO_ENABLED: "0"
@@ -122,6 +143,9 @@ jobs:
           mkdir -p build/linux dist-release
           go build -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1" -o build/linux/fly ./cmd/desktop
           go build -ldflags "-s -w" -o build/linux/fly-helper ./cmd/helper
+          cp bin/mihomo build/linux/mihomo
+          chmod +x build/linux/mihomo
+          cp resources/defaults/sample-clash.yaml build/linux/sample-clash.yaml
           tar -czf "dist-release/Fly-${VERSION}-linux-amd64.tar.gz" -C build/linux .
 
       - name: Upload Linux release artifact
