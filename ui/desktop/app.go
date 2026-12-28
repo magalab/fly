@@ -92,6 +92,7 @@ type App struct {
 	testURLIn     *ui.Signal[string]
 	autoStartIn   *ui.Signal[bool]
 	autoConnectIn *ui.Signal[bool]
+	autoUpdateIn  *ui.Signal[bool]
 	hideDockIn    *ui.Signal[bool]
 	showSpeedIn   *ui.Signal[bool]
 	autoSubHrsIn  *ui.Signal[string]
@@ -162,6 +163,7 @@ func NewApp(svc *app.Service) *App {
 		testURLIn:      ui.NewSignal(settings.TestURL),
 		autoStartIn:    ui.NewSignal(settings.AutoStart),
 		autoConnectIn:  ui.NewSignal(settings.AutoConnect),
+		autoUpdateIn:   ui.NewSignal(settings.AutoCheckUpdates),
 		hideDockIn:     ui.NewSignal(settings.HideDockIcon),
 		showSpeedIn:    ui.NewSignal(settings.ShowMenuBarSpeed),
 		autoSubHrsIn:   ui.NewSignal(strconv.Itoa(settings.AutoUpdateSubHours)),
@@ -253,7 +255,7 @@ func (a *App) showToast(msg string) {
 func (a *App) ready() {
 	// Confirm clean startup so MyGo's signed updater does not roll back this version.
 	mygo.Updater.ConfirmStart()
-	if mygo.Updater.Enabled() {
+	if mygo.Updater.Enabled() && a.svc.Store.Settings().AutoCheckUpdates {
 		go func() {
 			time.Sleep(5 * time.Second)
 			a.checkDesktopUpdate(true)

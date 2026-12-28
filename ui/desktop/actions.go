@@ -435,6 +435,7 @@ func (a *App) saveSettings() {
 	st.TestURL = strings.TrimSpace(a.testURLIn.Peek())
 	st.AutoStart = a.autoStartIn.Peek()
 	st.AutoConnect = a.autoConnectIn.Peek()
+	st.AutoCheckUpdates = a.autoUpdateIn.Peek()
 	st.HideDockIcon = a.hideDockIn.Peek()
 	st.ShowMenuBarSpeed = a.showSpeedIn.Peek()
 	st.AutoUpdateSubHours = subHrs

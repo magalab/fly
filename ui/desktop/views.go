@@ -536,6 +536,7 @@ func (a *App) settingsView() {
 				ui.Row().Style(rowHStyle).Children(func() {
 					ui.Checkbox(a.autoStartIn, i18n.T(a.lang.Peek(), "settings.autostart"))
 					ui.Checkbox(a.autoConnectIn, i18n.T(a.lang.Peek(), "settings.autoconnect"))
+					ui.Checkbox(a.autoUpdateIn, i18n.T(a.lang.Peek(), "settings.auto_update"))
 				})
 				ui.Row().Style(rowHStyle).Children(func() {
 					ui.Checkbox(a.hideDockIn, i18n.T(a.lang.Peek(), "settings.hide_dock"))

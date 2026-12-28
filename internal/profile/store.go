@@ -24,6 +24,7 @@ type AppSettings struct {
 	TestURL            string `json:"test_url"`
 	AutoStart          bool   `json:"auto_start"`
 	AutoConnect        bool   `json:"auto_connect"`
+	AutoCheckUpdates   bool   `json:"auto_check_updates"`
 	HideDockIcon       bool   `json:"hide_dock_icon"`
 	ShowMenuBarSpeed   bool   `json:"show_menubar_speed"`
 	Language           string `json:"language,omitempty"` // "zh" | "en"
@@ -40,12 +41,13 @@ type AppSettings struct {
 // DefaultSettings returns sensible MVP defaults.
 func DefaultSettings() AppSettings {
 	return AppSettings{
-		MixedPort: 7890,
-		ProxyMode: "rule",
-		TestURL:   "https://www.gstatic.com/generate_204",
-		Language:  "zh",
-		Theme:     "system",
-		Accent:    "sky",
+		MixedPort:        7890,
+		ProxyMode:        "rule",
+		TestURL:          "https://www.gstatic.com/generate_204",
+		AutoCheckUpdates: true,
+		Language:         "zh",
+		Theme:            "system",
+		Accent:           "sky",
 	}
 }
 
