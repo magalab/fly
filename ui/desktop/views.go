@@ -483,28 +483,6 @@ func (a *App) settingsView() {
 						}).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
 					})
 				})
-				ui.Row().Style(rowHStyle).Children(func() {
-					ui.Text(a.tr("settings.accent")).Style(s.Width(84))
-					ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Align(s.Center), s.Gap(10))).Children(func() {
-						for _, preset := range accentPresets {
-							p := preset
-							selected := func() bool { return a.accent.Get() == p.ID }
-							ui.Row().Style(s.Of(
-								s.Width(24), s.Height(24), s.Radius(12),
-								s.Align(s.Center), s.Justify(s.Center),
-								s.BorderWidth(2), s.Cursor(s.CursorPointer),
-								s.BorderColor(func() s.Color {
-									if selected() {
-										return p.Swatch
-									}
-									return colorClear
-								}),
-							)).Tooltip(a.tr(p.LabelKey)).OnClick(func() { a.setAccent(p.ID) }).Children(func() {
-								ui.Box().Style(s.Of(s.Width(16), s.Height(16), s.Radius(8), s.Background(p.Swatch)))
-							})
-						}
-					})
-				})
 			})
 
 			ui.Column().Style(s.Of(cardStyle, a.cardSurface())).Children(func() {
