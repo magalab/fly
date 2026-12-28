@@ -18,4 +18,6 @@ type VPN interface {
 	IsRunning() (bool, error)
 	// ScanQRCode launches the native camera QR scanner and returns the decoded text (empty if cancelled).
 	ScanQRCode() (string, error)
+	// InstallAPK launches Android's package installer for a downloaded APK file.
+	InstallAPK(apkPath string) error
 }

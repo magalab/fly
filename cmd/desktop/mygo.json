@@ -1,0 +1,12 @@
+{
+  "name": "fly",
+  "displayName": "Fly",
+  "version": "0.1.0",
+  "identifier": "tech.lury.fly",
+  "icon": "../../resources/icons/fly-1024.png",
+  "updates": {
+    "publicKey": "OHb/qBTKffuMCYXsYqyZXt0MIdX+0YGVJIOPpbGJEkk=",
+    "github": "magalab/fly",
+    "tagPrefix": "v"
+  }
+}

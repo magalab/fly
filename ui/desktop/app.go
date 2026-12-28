@@ -106,12 +106,15 @@ type App struct {
 	syncConflict   *ui.Signal[bool]
 	syncStatusText *ui.Signal[string]
 
-	// Traffic & TUN Helper status
-	speedText    *ui.Signal[string]
-	totalText    *ui.Signal[string]
-	stopTraffic  func()
-	helperStatus *ui.Signal[string]
-	tunActive    *ui.Signal[bool]
+	// Traffic, TUN Helper & Auto-Update status
+	speedText     *ui.Signal[string]
+	totalText     *ui.Signal[string]
+	stopTraffic   func()
+	helperStatus  *ui.Signal[string]
+	tunActive     *ui.Signal[bool]
+	updateStatus  *ui.Signal[string]
+	busyUpdate    *ui.Signal[bool]
+	pendingUpdate *mygo.Update
 }
 
 // NewApp constructs the refined macOS-native desktop UI bound to app.Service.
@@ -174,6 +177,8 @@ func NewApp(svc *app.Service) *App {
 		totalText:      ui.NewSignal("↑ 0 B  ↓ 0 B"),
 		helperStatus:   ui.NewSignal("未检测到特权 Helper"),
 		tunActive:      ui.NewSignal(false),
+		updateStatus:   ui.NewSignal(""),
+		busyUpdate:     ui.NewSignal(false),
 	}
 
 	a.syncProfilesFromStore()
@@ -246,6 +251,15 @@ func (a *App) showToast(msg string) {
 }
 
 func (a *App) ready() {
+	// Confirm clean startup so MyGo's signed updater does not roll back this version.
+	mygo.Updater.ConfirmStart()
+	if mygo.Updater.Enabled() {
+		go func() {
+			time.Sleep(5 * time.Second)
+			a.checkDesktopUpdate(true)
+		}()
+	}
+
 	a.applyTheme(a.themeMode.Peek())
 	a.isDark.Set(mygo.Theme.IsDark())
 	mygo.Theme.OnUpdated(func() {

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path/filepath"
 	"sort"
 	"strings"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
 	"github.com/magalab/fly/internal/sync/webdav"
+	"github.com/magalab/fly/internal/updater"
 )
 
 func isAutoSelectNode(p ProxyItem) bool {
@@ -702,6 +704,90 @@ func (a *App) saveWebDAV() {
 		return
 	}
 	a.syncStatusText.Set("✓")
+}
+
+func (a *App) handleMobileUpdateClick() {
+	if a.busyUpdate.Peek() {
+		return
+	}
+	if a.pendingRel != nil {
+		a.installMobileUpdate(a.pendingRel)
+		return
+	}
+	a.busyUpdate.Set(true)
+	if a.lang.Peek() == i18n.LangZH {
+		a.updateStatus.Set("正在检查 GitHub Releases…")
+	} else {
+		a.updateStatus.Set("Checking GitHub Releases…")
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, updater.CurrentVersion, ".apk")
+		mygo.RunOnMain(func() {
+			a.busyUpdate.Set(false)
+			if err != nil {
+				a.updateStatus.Set(err.Error())
+				return
+			}
+			if rel == nil {
+				if a.lang.Peek() == i18n.LangZH {
+					a.updateStatus.Set("已是最新版本 (v" + updater.CurrentVersion + ")")
+				} else {
+					a.updateStatus.Set("Up to date (v" + updater.CurrentVersion + ")")
+				}
+				return
+			}
+			a.pendingRel = rel
+			if a.lang.Peek() == i18n.LangZH {
+				a.updateStatus.Set("发现新版本 v" + rel.Version)
+			} else {
+				a.updateStatus.Set("Update available: v" + rel.Version)
+			}
+		})
+	}()
+}
+
+func (a *App) installMobileUpdate(rel *updater.Release) {
+	if rel.DownloadURL == "" || a.installAPK == nil {
+		if a.lang.Peek() == i18n.LangZH {
+			a.updateStatus.Set("请前往 GitHub Releases 下载 v" + rel.Version)
+		} else {
+			a.updateStatus.Set("Download v" + rel.Version + " from GitHub Releases")
+		}
+		return
+	}
+	a.busyUpdate.Set(true)
+	dest := filepath.Join(a.svc.WorkDir, "updates", rel.AssetName)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		err := updater.DownloadToFile(ctx, nil, rel.DownloadURL, dest, func(done, total int64) {
+			if total > 0 {
+				pct := int(done * 100 / total)
+				mygo.RunOnMain(func() {
+					a.updateStatus.Set(fmt.Sprintf("%d%%", pct))
+				})
+			}
+		})
+		if err != nil {
+			mygo.RunOnMain(func() {
+				a.busyUpdate.Set(false)
+				a.updateStatus.Set(err.Error())
+			})
+			return
+		}
+		err = a.installAPK(dest)
+		mygo.RunOnMain(func() {
+			a.busyUpdate.Set(false)
+			if err != nil {
+				a.updateStatus.Set(err.Error())
+				return
+			}
+			a.updateStatus.Set("")
+			a.showAboutModal.Set(false)
+		})
+	}()
 }
 
 func (a *App) doSync(strategy webdav.Strategy) {

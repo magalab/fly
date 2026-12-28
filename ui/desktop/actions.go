@@ -15,7 +15,9 @@ import (
 	"github.com/magalab/fly/internal/autostart"
 	"github.com/magalab/fly/internal/config"
 	"github.com/magalab/fly/internal/engine/adapter"
+	"github.com/magalab/fly/internal/i18n"
 	"github.com/magalab/fly/internal/sync/webdav"
+	"github.com/magalab/fly/internal/updater"
 	"github.com/magalab/fly/resources/icons"
 )
 
@@ -573,6 +575,122 @@ func (a *App) refreshHelperStatus() {
 				a.helperStatus.Set(fmt.Sprintf("特权 Helper 运行中 · PID %d", h.PID))
 			} else {
 				a.helperStatus.Set("特权 Helper 已就绪 · TUN 未开启")
+			}
+		})
+	}()
+}
+
+func (a *App) handleDesktopUpdateClick() {
+	if a.busyUpdate.Peek() {
+		return
+	}
+	if a.pendingUpdate != nil {
+		a.installDesktopUpdate(a.pendingUpdate)
+		return
+	}
+	a.checkDesktopUpdate(false)
+}
+
+func (a *App) checkDesktopUpdate(silent bool) {
+	if a.busyUpdate.Peek() {
+		return
+	}
+	a.busyUpdate.Set(true)
+	if !silent {
+		if a.lang.Peek() == i18n.LangZH {
+			a.updateStatus.Set("正在检查更新…")
+		} else {
+			a.updateStatus.Set("Checking…")
+		}
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+		defer cancel()
+
+		// Prefer MyGo's Ed25519-signed updater when running a packaged release build.
+		if mygo.Updater.Enabled() {
+			up, err := mygo.Updater.Check(ctx)
+			mygo.RunOnMain(func() {
+				a.busyUpdate.Set(false)
+				if err != nil {
+					if !silent {
+						a.updateStatus.Set(err.Error())
+					}
+					return
+				}
+				if up == nil {
+					if !silent {
+						if a.lang.Peek() == i18n.LangZH {
+							a.updateStatus.Set("已是最新版本")
+						} else {
+							a.updateStatus.Set("Up to date")
+						}
+					}
+					return
+				}
+				a.pendingUpdate = up
+				if a.lang.Peek() == i18n.LangZH {
+					a.updateStatus.Set("发现新版本 v" + up.Version)
+				} else {
+					a.updateStatus.Set("Available: v" + up.Version)
+				}
+			})
+			return
+		}
+
+		// Dev / unbundled fallback: query GitHub Releases directly.
+		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, updater.CurrentVersion, "")
+		mygo.RunOnMain(func() {
+			a.busyUpdate.Set(false)
+			if err != nil {
+				if !silent {
+					a.updateStatus.Set(err.Error())
+				}
+				return
+			}
+			if rel == nil {
+				if !silent {
+					if a.lang.Peek() == i18n.LangZH {
+						a.updateStatus.Set("已是最新版本")
+					} else {
+						a.updateStatus.Set("Up to date")
+					}
+				}
+				return
+			}
+			if a.lang.Peek() == i18n.LangZH {
+				a.updateStatus.Set("GitHub 新版本 v" + rel.Version)
+			} else {
+				a.updateStatus.Set("GitHub release v" + rel.Version)
+			}
+		})
+	}()
+}
+
+func (a *App) installDesktopUpdate(up *mygo.Update) {
+	a.busyUpdate.Set(true)
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+		defer cancel()
+		err := up.Install(ctx, func(done, total int64) {
+			if total > 0 {
+				pct := int(done * 100 / total)
+				mygo.RunOnMain(func() {
+					a.updateStatus.Set(fmt.Sprintf("%d%%", pct))
+				})
+			}
+		})
+		mygo.RunOnMain(func() {
+			a.busyUpdate.Set(false)
+			if err != nil {
+				a.updateStatus.Set(err.Error())
+				return
+			}
+			a.pendingUpdate = nil
+			if a.lang.Peek() == i18n.LangZH {
+				a.updateStatus.Set("更新已就绪，重启生效")
+			} else {
+				a.updateStatus.Set("Updated — restart to apply")
 			}
 		})
 	}()

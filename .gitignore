@@ -30,6 +30,7 @@ local.properties
 *.jks
 *.p12
 *.mobileprovision
+mygo-update*.key
 
 # OS & IDE
 .DS_Store

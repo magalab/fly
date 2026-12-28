@@ -12,7 +12,7 @@ import (
 )
 
 func main() {
-	dataDir, mihomoBin, engine, scanQR := initMobilePlatform()
+	dataDir, mihomoBin, engine, scanQR, installAPK := initMobilePlatform()
 	workDir := filepath.Join(dataDir, "runtime")
 
 	store, err := profile.NewStore(dataDir)
@@ -23,7 +23,10 @@ func main() {
 	mgr := flyrt.NewManager(engine)
 	svc := app.NewService(store, subscription.NewFetcher(), mgr, nil, workDir, mihomoBin)
 
-	uiApp := mobile.NewApp(svc, mobile.Options{ScanQR: scanQR})
+	uiApp := mobile.NewApp(svc, mobile.Options{
+		ScanQR:     scanQR,
+		InstallAPK: installAPK,
+	})
 	if err := uiApp.Run(); err != nil {
 		log.Fatal(err)
 	}

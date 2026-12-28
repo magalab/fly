@@ -13,12 +13,14 @@ import (
 	"github.com/magalab/fly/internal/config"
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
+	"github.com/magalab/fly/internal/updater"
 	"github.com/magalab/fly/resources/icons"
 )
 
-// Options configures optional platform capabilities (such as native QR scanning).
+// Options configures optional platform capabilities (such as native QR scanning and APK install).
 type Options struct {
-	ScanQR func() (string, error)
+	ScanQR     func() (string, error)
+	InstallAPK func(apkPath string) error
 }
 
 // ProxyItem represents a single selectable proxy node in the mobile UI.
@@ -38,10 +40,11 @@ type proxyPair struct {
 
 // App is the tab-free, single-screen Material Design 3 mobile application for Fly.
 type App struct {
-	svc    *app.Service
-	scanQR func() (string, error)
-	win    *mygo.Window
-	logo   *ui.Bitmap
+	svc        *app.Service
+	scanQR     func() (string, error)
+	installAPK func(string) error
+	win        *mygo.Window
+	logo       *ui.Bitmap
 
 	lang        *ui.Signal[string]
 	themeMode   *ui.Signal[string]
@@ -87,6 +90,9 @@ type App struct {
 	// WebDAV Sync & About Modal state
 	showWebDAVModal *ui.Signal[bool]
 	showAboutModal  *ui.Signal[bool]
+	updateStatus    *ui.Signal[string]
+	busyUpdate      *ui.Signal[bool]
+	pendingRel      *updater.Release
 	webdavURLIn     *ui.Signal[string]
 	webdavUserIn    *ui.Signal[string]
 	webdavPassIn    *ui.Signal[string]
@@ -111,6 +117,7 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 	a := &App{
 		svc:             svc,
 		scanQR:          opt.ScanQR,
+		installAPK:      opt.InstallAPK,
 		logo:            logoBmp,
 		lang:            ui.NewSignal(st.Language),
 		themeMode:       ui.NewSignal(st.Theme),
@@ -148,6 +155,8 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 		busyTest:        ui.NewSignal(false),
 		showWebDAVModal: ui.NewSignal(false),
 		showAboutModal:  ui.NewSignal(false),
+		updateStatus:    ui.NewSignal(""),
+		busyUpdate:      ui.NewSignal(false),
 		webdavURLIn:     ui.NewSignal(st.WebDAVURL),
 		webdavUserIn:    ui.NewSignal(st.WebDAVUsername),
 		webdavPassIn:    ui.NewSignal(svc.LoadWebDAVPassword()),

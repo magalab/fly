@@ -584,9 +584,30 @@ func (a *App) settingsView() {
 				if a.logo != nil {
 					ui.Image(a.logo).Style(s.Of(s.Width(20), s.Height(20), s.Radius(5)))
 				}
-				ui.Text("Fly v0.2").Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
+				ui.Text("Fly v0.1.0").Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
 				ui.Text("·  Mihomo").Style(mutedStyle)
 				ui.Spacer()
+				ui.Show(func() bool { return a.updateStatus.Get() != "" }, func() {
+					ui.Text(a.updateStatus).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+				})
+				ui.Button(func() string {
+					if a.busyUpdate.Get() {
+						if a.lang.Get() == i18n.LangZH {
+							return "处理中…"
+						}
+						return "Working…"
+					}
+					if a.pendingUpdate != nil {
+						if a.lang.Get() == i18n.LangZH {
+							return "立即更新 v" + a.pendingUpdate.Version
+						}
+						return "Install v" + a.pendingUpdate.Version
+					}
+					if a.lang.Get() == i18n.LangZH {
+						return "检查更新"
+					}
+					return "Check Updates"
+				}).OnClick(a.handleDesktopUpdateClick)
 				ui.Text("GPL-3.0").Style(captionTiny)
 			})
 		})

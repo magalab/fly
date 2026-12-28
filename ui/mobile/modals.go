@@ -127,7 +127,38 @@ func (a *App) aboutModal() {
 					return "原生跨平台代理客户端 · 开源免费"
 				}
 				return "Native cross-platform proxy client · Open source"
-			}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted), s.PaddingBottom(6)))
+			}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+
+			// Check / Install update action
+			ui.Row().Style(s.Of(
+				s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
+				s.PaddingX(16), s.PaddingY(8), s.Radius(14),
+				s.Background(a.accentContainer),
+				s.TextColor(a.accentOnContainer),
+			)).OnClick(a.handleMobileUpdateClick).Children(func() {
+				ui.Text(func() string {
+					if a.busyUpdate.Get() {
+						if a.lang.Get() == i18n.LangZH {
+							return "处理中…"
+						}
+						return "Working…"
+					}
+					if a.pendingRel != nil {
+						if a.lang.Get() == i18n.LangZH {
+							return "安装 v" + a.pendingRel.Version
+						}
+						return "Install v" + a.pendingRel.Version
+					}
+					if a.lang.Get() == i18n.LangZH {
+						return "检查更新"
+					}
+					return "Check for Updates"
+				}).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
+			})
+
+			ui.Show(func() bool { return a.updateStatus.Get() != "" }, func() {
+				ui.Text(a.updateStatus).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.PaddingBottom(4)))
+			})
 		})
 	})
 }

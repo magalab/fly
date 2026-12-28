@@ -7,8 +7,10 @@ import android.net.VpnService
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
+import androidx.core.content.FileProvider
 import com.google.zxing.integration.android.IntentIntegrator
 import dev.mygo.PluginHost
+import java.io.File
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.TimeUnit
 
@@ -149,4 +151,24 @@ private class AndroidVPN : VPN {
             throw IllegalStateException("QR scan failed: ${t.message}", t)
         }
     }
+
+    override fun installAPK(apkPath: String) {
+        val ctx = PluginHost.context
+        val file = File(apkPath)
+        if (!file.exists()) {
+            throw IllegalArgumentException("APK not found: $apkPath")
+        }
+        val uri = FileProvider.getUriForFile(ctx, "${ctx.packageName}.fly.fileprovider", file)
+        val intent = Intent(Intent.ACTION_VIEW).apply {
+            setDataAndType(uri, "application/vnd.android.package-archive")
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        mainHandler.post {
+            ctx.startActivity(intent)
+        }
+    }
 }
+
+/** Dedicated FileProvider subclass avoiding Manifest Merger collision with dev.mygo's FileProvider. */
+class FlyFileProvider : FileProvider()
