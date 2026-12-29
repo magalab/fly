@@ -722,10 +722,13 @@ func (a *App) installDesktopUpdate(up *mygo.Update) {
 			}
 			a.pendingUpdate = nil
 			if a.lang.Peek() == i18n.LangZH {
-				a.updateStatus.Set("更新已就绪，重启生效")
+				a.updateStatus.Set("更新完成，正在重启…")
 			} else {
-				a.updateStatus.Set("Updated — restart to apply")
+				a.updateStatus.Set("Updated — relaunching…")
 			}
+			a.stopTrafficWatcher()
+			a.svc.Shutdown()
+			mygo.App.Relaunch()
 		})
 	}()
 }
