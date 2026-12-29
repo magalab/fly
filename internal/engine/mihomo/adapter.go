@@ -156,6 +156,7 @@ func (a *SubprocessAdapter) Start(ctx context.Context, cfg adapter.EngineConfig)
 	}
 
 	cmd := exec.Command(cfg.BinaryPath, "-d", cfg.WorkDir, "-f", runtimeCfgPath)
+	hideWindow(cmd)
 	var tunFile *os.File
 	if cfg.TunFD > 0 {
 		dupFD, err := dupFDForChild(cfg.TunFD)

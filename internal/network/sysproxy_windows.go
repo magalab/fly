@@ -87,8 +87,18 @@ func (d *windowsDriver) Restore(snapshots []ServiceProxySnapshot) error {
 	return nil
 }
 
+const createNoWindow = 0x08000000
+
+func hideWinCmd(cmd *exec.Cmd) {
+	cmd.SysProcAttr = &syscall.SysProcAttr{
+		HideWindow:    true,
+		CreationFlags: createNoWindow,
+	}
+}
+
 func writeWinReg(name, typ, value string) error {
 	cmd := exec.Command("reg", "add", winInternetSettingsKey, "/v", name, "/t", typ, "/d", value, "/f")
+	hideWinCmd(cmd)
 	if out, err := cmd.CombinedOutput(); err != nil {
 		return fmt.Errorf("reg add %s: %w: %s", name, err, strings.TrimSpace(string(out)))
 	}
@@ -96,7 +106,9 @@ func writeWinReg(name, typ, value string) error {
 }
 
 func readWinRegString(name string) string {
-	out, err := exec.Command("reg", "query", winInternetSettingsKey, "/v", name).CombinedOutput()
+	cmd := exec.Command("reg", "query", winInternetSettingsKey, "/v", name)
+	hideWinCmd(cmd)
+	out, err := cmd.CombinedOutput()
 	if err != nil {
 		return ""
 	}

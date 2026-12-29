@@ -135,6 +135,7 @@ func ValidateWithMihomo(ctx context.Context, mihomoBin, workDir, configPath stri
 	args = append(args, "-f", configPath)
 
 	cmd := exec.CommandContext(ctx, mihomoBin, args...)
+	hideWindow(cmd)
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		msg := strings.TrimSpace(string(out))
