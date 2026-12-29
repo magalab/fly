@@ -83,11 +83,14 @@ jobs:
         shell: pwsh
         env:
           CGO_ENABLED: "0"
+          GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = "Stop"
           $resDir = "cmd/desktop/resources/windows-amd64"
           New-Item -ItemType Directory -Force -Path $resDir, build/mihomo-tmp, dist-release | Out-Null
-          $latest = Invoke-RestMethod -Uri "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" -Headers @{ "User-Agent" = "fly-release" }
+          $headers = @{ "User-Agent" = "fly-release" }
+          if ($env:GH_TOKEN) { $headers["Authorization"] = "Bearer $env:GH_TOKEN" }
+          $latest = Invoke-RestMethod -Uri "https://api.github.com/repos/MetaCubeX/mihomo/releases/latest" -Headers $headers
           $tag = $latest.tag_name
           $zipPath = "build/mihomo-tmp/mihomo.zip"
           $url = "https://github.com/MetaCubeX/mihomo/releases/download/$tag/mihomo-windows-amd64-$tag.zip"
