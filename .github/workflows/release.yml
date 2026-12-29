@@ -24,44 +24,40 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Download Mihomo core (darwin/arm64)
-        run: ./scripts/build/download-mihomo.sh
-
-      - name: Package Fly.app (ad-hoc signed)
+      - name: Stage Mihomo core & defaults (darwin/arm64)
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            VERSION="0.1.0"
-          fi
-          FLY_VERSION="${VERSION}" ./scripts/package/package-darwin.sh
+          ./scripts/build/download-mihomo.sh
+          RES_DIR="cmd/desktop/resources/darwin-arm64"
+          mkdir -p "${RES_DIR}"
+          cp bin/mihomo "${RES_DIR}/mihomo"
+          chmod +x "${RES_DIR}/mihomo"
+          cp resources/defaults/sample-clash.yaml "${RES_DIR}/sample-clash.yaml"
 
-      - name: Create & verify macOS DMG
+      - name: Build macOS DMG, update archive & delta via MyGo
+        env:
+          CGO_ENABLED: "0"
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
         run: |
           set -euo pipefail
           VERSION="${GITHUB_REF_NAME#v}"
           if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
             VERSION="0.1.0"
           fi
-          mkdir -p dist-release
-          DMG_STAGE="$(mktemp -d)"
-          cp -R build/Fly.app "${DMG_STAGE}/Fly.app"
-          ln -s /Applications "${DMG_STAGE}/Applications"
-          DMG_PATH="dist-release/Fly_${VERSION}_arm64.dmg"
-          hdiutil create -volname "Fly" -srcfolder "${DMG_STAGE}" -ov -format UDZO "${DMG_PATH}"
-          rm -rf "${DMG_STAGE}"
+          python3 -c 'import json,sys; p="cmd/desktop/mygo.json"; d=json.load(open(p)); d["version"]=sys.argv[1]; json.dump(d,open(p,"w"),indent=2)' "${VERSION}"
 
-          MOUNT_POINT="$(mktemp -d)"
-          cleanup() {
-            hdiutil detach "${MOUNT_POINT}" -quiet >/dev/null 2>&1 || true
-            rmdir "${MOUNT_POINT}" 2>/dev/null || true
-          }
-          trap cleanup EXIT
-          hdiutil imageinfo "${DMG_PATH}" >/dev/null
-          hdiutil attach "${DMG_PATH}" -nobrowse -readonly -mountpoint "${MOUNT_POINT}" >/dev/null
-          test -x "${MOUNT_POINT}/Fly.app/Contents/MacOS/Fly"
-          codesign --verify --deep --strict "${MOUNT_POINT}/Fly.app"
-          trap - EXIT
-          cleanup
+          MYGO_VER="$(go list -m -f '{{.Version}}' github.com/egoist/mygo)"
+          go install "github.com/egoist/mygo/cmd/mygo@${MYGO_VER}"
+
+          (cd cmd/desktop && mygo build -platform darwin/arm64 -sign - -skip-notarize)
+
+          APP_PATH="$(find cmd/desktop/dist -type d -name 'Fly.app' -print -quit)"
+          test -n "${APP_PATH}"
+          codesign --verify --deep --strict "${APP_PATH}"
+
+          mkdir -p dist-release
+          find cmd/desktop/dist -type f \( -name '*.dmg' -o -name '*.zip' -o -name '*.delta' -o -name 'update-*.json' \) -exec cp {} dist-release/ \;
+          ls -lh dist-release/
 
       - name: Upload macOS release artifact
         uses: actions/upload-artifact@v7
@@ -159,22 +155,39 @@ jobs:
           go-version-file: go.mod
           cache: true
 
-      - name: Download Mihomo core (linux/amd64)
-        run: ./scripts/build/download-mihomo.sh
-
-      - name: Build Fly desktop & helper (Linux amd64)
+      - name: Stage Mihomo core, helper & defaults (linux/amd64)
         env:
           CGO_ENABLED: "0"
         run: |
-          VERSION="${GITHUB_REF_NAME:-v0.1.0}"
-          SEMVER="${VERSION#v}"
-          mkdir -p build/linux dist-release
-          go build -tags mygo_noinspector -ldflags "-s -w -X github.com/egoist/mygo.production=1 -X github.com/magalab/fly/internal/updater.CurrentVersion=${SEMVER}" -o build/linux/fly ./cmd/desktop
-          go build -ldflags "-s -w" -o build/linux/fly-helper ./cmd/helper
-          cp bin/mihomo build/linux/mihomo
-          chmod +x build/linux/mihomo
-          cp resources/defaults/sample-clash.yaml build/linux/sample-clash.yaml
-          tar -czf "dist-release/Fly-${VERSION}-linux-amd64.tar.gz" -C build/linux .
+          ./scripts/build/download-mihomo.sh
+          RES_DIR="cmd/desktop/resources/linux-amd64"
+          mkdir -p "${RES_DIR}"
+          cp bin/mihomo "${RES_DIR}/mihomo"
+          chmod +x "${RES_DIR}/mihomo"
+          go build -ldflags "-s -w" -o "${RES_DIR}/fly-helper" ./cmd/helper
+          cp resources/defaults/sample-clash.yaml "${RES_DIR}/sample-clash.yaml"
+
+      - name: Build Linux package, update archive & delta via MyGo
+        env:
+          CGO_ENABLED: "0"
+          GH_TOKEN: ${{ github.token }}
+          MYGO_UPDATER_PRIVATE_KEY: ${{ secrets.MYGO_UPDATER_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="0.1.0"
+          fi
+          python3 -c 'import json,sys; p="cmd/desktop/mygo.json"; d=json.load(open(p)); d["version"]=sys.argv[1]; json.dump(d,open(p,"w"),indent=2)' "${VERSION}"
+
+          MYGO_VER="$(go list -m -f '{{.Version}}' github.com/egoist/mygo)"
+          go install "github.com/egoist/mygo/cmd/mygo@${MYGO_VER}"
+
+          (cd cmd/desktop && mygo build -platform linux/amd64)
+
+          mkdir -p dist-release
+          find cmd/desktop/dist -type f \( -name '*.tar.gz' -o -name '*.deb' -o -name '*.rpm' -o -name '*.AppImage' -o -name '*.delta' -o -name 'update-*.json' \) -exec cp {} dist-release/ \;
+          ls -lh dist-release/
 
       - name: Upload Linux release artifact
         uses: actions/upload-artifact@v7
@@ -262,11 +275,11 @@ jobs:
           mkdir -p release-assets
           gh release download "${GITHUB_REF_NAME}" \
             --repo "${GITHUB_REPOSITORY}" \
-            --pattern "Fly_*_arm64.dmg" \
+            --pattern "fly-*-arm64.dmg" \
             --dir release-assets
 
           version="${GITHUB_REF_NAME#v}"
-          asset="Fly_${version}_arm64.dmg"
+          asset="fly-${version}-arm64.dmg"
           if [ ! -f "release-assets/${asset}" ]; then
             echo "Missing release asset: ${asset}"
             ls -lh release-assets
@@ -278,7 +291,7 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "fly_arm64=$(sha256sum "release-assets/Fly_${version}_arm64.dmg" | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
+          echo "fly_arm64=$(sha256sum "release-assets/fly-${version}-arm64.dmg" | awk '{print $1}')" >> "${GITHUB_OUTPUT}"
 
       - name: Checkout magalab/homebrew-tap
         uses: actions/checkout@v7
@@ -295,7 +308,7 @@ jobs:
             version "__VERSION__"
             sha256 "__FLY_ARM64_SHA256__"
 
-            url "https://github.com/__REPO__/releases/download/__TAG__/Fly_#{version}_arm64.dmg"
+            url "https://github.com/__REPO__/releases/download/__TAG__/fly-#{version}-arm64.dmg"
             name "Fly"
             desc "Lightweight native cross-platform proxy client"
             homepage "https://github.com/__REPO__"

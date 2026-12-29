@@ -96,6 +96,7 @@ func (s *Service) ResolveMihomoBinary() string {
 		for _, candidate := range []string{
 			filepath.Join(exeDir, binName),
 			filepath.Join(exeDir, "bin", binName),
+			filepath.Join(exeDir, "..", "Resources", binName),
 			filepath.Join(exeDir, "..", "Resources", "bin", binName),
 		} {
 			if fileExists(candidate) {
