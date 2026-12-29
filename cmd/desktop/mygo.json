@@ -1,7 +1,9 @@
 {
-  "name": "fly",
-  "displayName": "Fly",
+  "name": "Fly",
+  "slug": "fly",
   "version": "0.1.0",
+  "publisher": "Magalab",
+  "license": "GPL-3.0-only",
   "identifier": "tech.lury.fly",
   "icon": "../../resources/icons/fly-1024.png",
   "urlSchemes": [

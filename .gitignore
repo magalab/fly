@@ -37,3 +37,6 @@ mygo-update*.key
 .idea/
 .vscode/
 *.swp
+
+# Staged platform resources for mygo build
+cmd/desktop/resources/
