@@ -16,6 +16,7 @@ import (
 	"github.com/magalab/fly/internal/config"
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
+	"github.com/magalab/fly/internal/subscription"
 	"github.com/magalab/fly/internal/sync/webdav"
 	"github.com/magalab/fly/internal/updater"
 	"github.com/magalab/fly/resources/icons"
@@ -431,7 +432,9 @@ func (a *App) saveSettings() {
 	}
 	st := a.svc.Store.Settings()
 	oldPort := st.MixedPort
+	oldAllowLAN := st.AllowLAN
 	st.MixedPort = port
+	st.AllowLAN = a.allowLANIn.Peek()
 	st.TestURL = strings.TrimSpace(a.testURLIn.Peek())
 	st.AutoStart = a.autoStartIn.Peek()
 	st.AutoConnect = a.autoConnectIn.Peek()
@@ -471,6 +474,27 @@ func (a *App) saveSettings() {
 					return
 				}
 				a.showToast(fmt.Sprintf("端口已切换至 127.0.0.1:%d 并立即生效", port))
+			})
+		}()
+		return
+	}
+	if oldAllowLAN != st.AllowLAN && a.engineRunning.Peek() {
+		go func() {
+			ctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+			defer cancel()
+			_ = a.svc.Stop(ctx)
+			err := a.svc.Start(ctx)
+			mygo.RunOnMain(func() {
+				if err != nil {
+					a.showToast("应用局域网共享设置失败: " + err.Error())
+					return
+				}
+				a.refreshProxies()
+				if st.AllowLAN {
+					a.showToast("已开启局域网共享并重载内核")
+				} else {
+					a.showToast("已关闭局域网共享并重载内核")
+				}
 			})
 		}()
 		return
@@ -837,4 +861,35 @@ func formatCompactRate(b int64) string {
 	default:
 		return fmt.Sprintf("%dB", b)
 	}
+}
+
+func (a *App) handleOpenURL(rawURL string) {
+	subURL, name, ok := subscription.ParseInstallURL(rawURL)
+	if !ok {
+		return
+	}
+	a.showWindow()
+	a.activeTab.Set("profiles")
+	if a.lang.Peek() == i18n.LangZH {
+		a.showToast("正在导入订阅: " + name)
+	} else {
+		a.showToast("Importing subscription: " + name)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		p, err := a.svc.AddSubscription(ctx, name, subURL)
+		mygo.RunOnMain(func() {
+			if err != nil {
+				a.showToast("导入订阅失败: " + err.Error())
+				return
+			}
+			a.syncProfilesFromStore()
+			if a.lang.Peek() == i18n.LangZH {
+				a.showToast("已导入订阅: " + p.Name)
+			} else {
+				a.showToast("Imported subscription: " + p.Name)
+			}
+		})
+	}()
 }

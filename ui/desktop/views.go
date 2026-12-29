@@ -59,6 +59,7 @@ func (a *App) dashboardView() {
 							ui.Text(a.engineMeta).Style(mutedStyle)
 						})
 					})
+					a.iconBtn(svgTerminal, "action.copy_shell", false, a.copyShellProxyCmd)
 					ui.Row().Style(s.Of(
 						s.Width(36), s.Height(36), s.Radius(10),
 						s.Align(s.Center), s.Justify(s.Center),
@@ -502,6 +503,7 @@ func (a *App) settingsView() {
 				ui.Row().Style(rowHStyle).Children(func() {
 					ui.Checkbox(a.hideDockIn, i18n.T(a.lang.Peek(), "settings.hide_dock"))
 					ui.Checkbox(a.showSpeedIn, i18n.T(a.lang.Peek(), "settings.menubar_speed"))
+					ui.Checkbox(a.allowLANIn, i18n.T(a.lang.Peek(), "settings.allow_lan"))
 				})
 				ui.Row().Style(rowHStyle).Children(func() {
 					ui.Text(a.tr("settings.sub_hours")).Style(s.Width(100))

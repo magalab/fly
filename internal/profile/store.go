@@ -19,23 +19,25 @@ import (
 // Sensitive credentials (such as WebDAV password) are NEVER stored here;
 // they are stored exclusively in the OS keyring.
 type AppSettings struct {
-	MixedPort          int    `json:"mixed_port"`
-	ProxyMode          string `json:"proxy_mode,omitempty"` // "rule" | "global" | "direct"
-	TestURL            string `json:"test_url"`
-	AutoStart          bool   `json:"auto_start"`
-	AutoConnect        bool   `json:"auto_connect"`
-	AutoCheckUpdates   bool   `json:"auto_check_updates"`
-	HideDockIcon       bool   `json:"hide_dock_icon"`
-	ShowMenuBarSpeed   bool   `json:"show_menubar_speed"`
-	Language           string `json:"language,omitempty"` // "zh" | "en"
-	Theme              string `json:"theme,omitempty"`    // "system" | "light" | "dark"
-	Accent             string `json:"accent,omitempty"`   // "sky" | "indigo" | "emerald" | "amber" | "rose" | "graphite"
-	AutoUpdateSubHours int    `json:"auto_update_sub_hours,omitempty"`
-	AutoSyncWebDAVMins int    `json:"auto_sync_webdav_mins,omitempty"`
-	WebDAVURL          string `json:"webdav_url,omitempty"`
-	WebDAVUsername     string `json:"webdav_username,omitempty"`
-	LastSyncedVersion  int64  `json:"last_synced_version,omitempty"`
-	LastSyncedHash     string `json:"last_synced_hash,omitempty"`
+	MixedPort          int      `json:"mixed_port"`
+	AllowLAN           bool     `json:"allow_lan,omitempty"`
+	ProxyMode          string   `json:"proxy_mode,omitempty"` // "rule" | "global" | "direct"
+	TestURL            string   `json:"test_url"`
+	AutoStart          bool     `json:"auto_start"`
+	AutoConnect        bool     `json:"auto_connect"`
+	AutoCheckUpdates   bool     `json:"auto_check_updates"`
+	HideDockIcon       bool     `json:"hide_dock_icon"`
+	ShowMenuBarSpeed   bool     `json:"show_menubar_speed"`
+	Language           string   `json:"language,omitempty"` // "zh" | "en"
+	Theme              string   `json:"theme,omitempty"`    // "system" | "light" | "dark"
+	Accent             string   `json:"accent,omitempty"`   // "sky" | "indigo" | "emerald" | "amber" | "rose" | "graphite"
+	AutoUpdateSubHours int      `json:"auto_update_sub_hours,omitempty"`
+	AutoSyncWebDAVMins int      `json:"auto_sync_webdav_mins,omitempty"`
+	WebDAVURL          string   `json:"webdav_url,omitempty"`
+	WebDAVUsername     string   `json:"webdav_username,omitempty"`
+	LastSyncedVersion  int64    `json:"last_synced_version,omitempty"`
+	LastSyncedHash     string   `json:"last_synced_hash,omitempty"`
+	BypassApps         []string `json:"bypass_apps,omitempty"`
 }
 
 // DefaultSettings returns sensible MVP defaults.
@@ -386,7 +388,7 @@ func (s *Store) UpdateInfo(id, newName, newURL string) (config.Profile, bool, er
 	return s.state.Profiles[idx], urlChanged, nil
 }
 
-// RenderMergedYAML merges the profile's RawConfig with its persisted UserOverride.
+// RenderMergedYAML merges the profile's RawConfig with global settings and its persisted UserOverride.
 func (s *Store) RenderMergedYAML(id string) ([]byte, error) {
 	p, ok := s.Get(id)
 	if !ok {
@@ -396,7 +398,17 @@ func (s *Store) RenderMergedYAML(id string) ([]byte, error) {
 	if err != nil {
 		return nil, fmt.Errorf("read raw profile YAML: %w", err)
 	}
-	return config.Merge(raw, p.UserOverride)
+	ov := p.UserOverride
+	st := s.Settings()
+	if ov.MixedPort == nil && st.MixedPort > 0 {
+		port := st.MixedPort
+		ov.MixedPort = &port
+	}
+	if ov.AllowLan == nil {
+		allow := st.AllowLAN
+		ov.AllowLan = &allow
+	}
+	return config.Merge(raw, ov)
 }
 
 // Delete removes a profile and its YAML file from disk.

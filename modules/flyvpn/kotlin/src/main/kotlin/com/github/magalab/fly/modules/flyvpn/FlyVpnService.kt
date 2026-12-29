@@ -26,6 +26,8 @@ class FlyVpnService : VpnService() {
         const val ACTION_START = "tech.lury.fly.action.START_VPN"
         const val ACTION_STOP = "tech.lury.fly.action.STOP_VPN"
         const val EXTRA_MTU = "mtu"
+        const val PREFS_NAME = "fly_vpn_prefs"
+        const val KEY_BYPASS_APPS = "bypass_apps"
 
         private const val CHANNEL_ID = "fly_vpn_channel"
         private const val NOTIFICATION_ID = 1001
@@ -89,6 +91,22 @@ class FlyVpnService : VpnService() {
                 Log.w(TAG, "addDisallowedApplication failed: ${e.message}")
             }
 
+            // Exclude user-selected split-tunneling bypass apps.
+            val bypassCSV = getSharedPreferences(PREFS_NAME, MODE_PRIVATE)
+                .getString(KEY_BYPASS_APPS, "")
+                .orEmpty()
+            if (bypassCSV.isNotEmpty()) {
+                for (rawPkg in bypassCSV.split(",")) {
+                    val pkg = rawPkg.trim()
+                    if (pkg.isEmpty() || pkg == packageName) continue
+                    try {
+                        builder.addDisallowedApplication(pkg)
+                    } catch (e: Exception) {
+                        Log.w(TAG, "bypass $pkg failed: ${e.message}")
+                    }
+                }
+            }
+
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 builder.setMetered(false)
             }
@@ -106,6 +124,7 @@ class FlyVpnService : VpnService() {
             activeInstance = this
             activeFd = pfd.fd
             Log.i(TAG, "TUN established: fd=${pfd.fd} mtu=$mtu")
+            FlyTileService.requestSync(this)
             pendingStart.getAndSet(null)?.complete(pfd.fd)
         } catch (t: Throwable) {
             Log.e(TAG, "startTunnel failed", t)
@@ -136,6 +155,7 @@ class FlyVpnService : VpnService() {
             Log.w(TAG, "close tunInterface: ${e.message}")
         } finally {
             tunInterface = null
+            FlyTileService.requestSync(this)
         }
     }
 

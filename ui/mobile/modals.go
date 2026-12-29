@@ -1,6 +1,7 @@
 package mobile
 
 import (
+	"fmt"
 	"strings"
 
 	s "github.com/egoist/mygo/style"
@@ -151,6 +152,33 @@ func (a *App) aboutModal() {
 				return "Native cross-platform proxy client · Open source"
 			}).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
 
+			// Per-App Split Tunneling (Android only)
+			if a.listApps != nil {
+				ui.Row().Style(s.Of(
+					s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
+					s.PaddingX(16), s.PaddingY(8), s.Radius(14),
+					s.Background(a.surfaceContainerHigh),
+					s.TextColor(s.Palette.Text),
+				)).OnClick(func() {
+					a.showAboutModal.Set(false)
+					a.openBypassAppsModal()
+				}).Children(func() {
+					ui.Text(func() string {
+						n := len(a.bypassApps.Get())
+						if a.lang.Get() == i18n.LangZH {
+							if n > 0 {
+								return fmt.Sprintf("分应用绕过代理 (%d)", n)
+							}
+							return "分应用绕过代理"
+						}
+						if n > 0 {
+							return fmt.Sprintf("Split Tunneling (%d)", n)
+						}
+						return "Split Tunneling"
+					}).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
+				})
+			}
+
 			// Check / Install update action
 			ui.Row().Style(s.Of(
 				s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
@@ -180,6 +208,110 @@ func (a *App) aboutModal() {
 
 			ui.Show(func() bool { return a.updateStatus.Get() != "" }, func() {
 				ui.Text(a.updateStatus).Style(s.Of(s.FontSize(11), s.TextColor(s.Palette.TextMuted), s.PaddingBottom(4)))
+			})
+		})
+	})
+}
+
+func (a *App) bypassAppsModal() {
+	ui.Column().Style(s.Of(
+		s.Position(s.Absolute), s.Insets(0),
+		s.Background(mScrim),
+		s.Align(s.Center), s.Justify(s.Center), s.Padding(16),
+	)).Children(func() {
+		ui.Column().Style(s.Of(
+			s.Width(s.Fill), s.Height(560), s.Padding(16), s.Radius(24), s.Gap(10),
+			a.m3Card(),
+		)).Children(func() {
+			ui.Row().Style(mRowH).Children(func() {
+				ui.Text(func() string {
+					n := len(a.bypassApps.Get())
+					if a.lang.Get() == i18n.LangZH {
+						return fmt.Sprintf("分应用绕过代理 (%d)", n)
+					}
+					return fmt.Sprintf("Bypass Proxy (%d)", n)
+				}).Style(s.Of(s.FontSize(16), s.FontWeight(s.Bold)))
+				ui.Spacer()
+				a.m3IconBtn(svgClose, nil, false, func() { a.showAppsModal.Set(false) })
+			})
+
+			ui.Row().Style(s.Of(
+				s.Direction(s.Horizontal), s.Width(s.Fill),
+				s.PaddingX(12), s.PaddingY(4), s.Radius(14),
+				s.Align(s.Center), s.Gap(8),
+				s.Background(a.surfaceContainerHigh),
+			)).Children(func() {
+				ui.Icon(svgSearch).Style(s.Of(s.Width(14), s.Height(14), s.TextColor(s.Palette.TextMuted)))
+				ui.TextInput(a.appSearchIn).Placeholder("Search app…").Style(s.Of(
+					s.Grow(1), s.Background(mClear), s.BorderWidth(0),
+				))
+			})
+
+			ui.Show(a.busyApps, func() {
+				ui.Text(func() string {
+					if a.lang.Get() == i18n.LangZH {
+						return "正在读取已安装应用…"
+					}
+					return "Loading installed apps…"
+				}).Style(mMuted)
+			})
+
+			ui.ScrollView().ScrollbarStyle(mHiddenScrollbar).Style(s.Of(s.Grow(1), s.Height(0), s.Width(s.Fill))).Children(func() {
+				ui.Column().Style(s.Of(s.Width(s.Fill), s.Gap(6))).Children(func() {
+					ui.For(a.filteredInstalledApps, func(item InstalledApp) string { return item.Package }, func(item InstalledApp) {
+						pkg := item.Package
+						ui.Row().Style(s.Of(
+							s.Direction(s.Horizontal), s.Width(s.Fill), s.Align(s.Center),
+							s.PaddingX(12), s.PaddingY(9), s.Radius(14), s.Gap(10),
+							s.Background(func() s.Color {
+								if a.isAppBypassed(pkg) {
+									return a.accentContainer()
+								}
+								return a.surfaceContainerHigh()
+							}),
+						)).OnClick(func() { a.toggleBypassApp(pkg) }).Children(func() {
+							ui.Column().Style(s.Of(s.Grow(1), s.Width(0), s.Gap(2))).Children(func() {
+								ui.Text(item.Label).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
+								ui.Text(item.Package).Style(s.Of(s.FontSize(10), s.TextColor(s.Palette.TextMuted)))
+							})
+							ui.Text(func() string {
+								if a.isAppBypassed(pkg) {
+									if a.lang.Get() == i18n.LangZH {
+										return "直连"
+									}
+									return "Bypass"
+								}
+								if a.lang.Get() == i18n.LangZH {
+									return "代理"
+								}
+								return "Proxy"
+							}).Style(s.Of(
+								s.FontSize(11), s.FontWeight(s.Semibold),
+								s.TextColor(func() s.Color {
+									if a.isAppBypassed(pkg) {
+										return a.accentOnContainer()
+									}
+									return s.Palette.TextMuted
+								}),
+							))
+						})
+					})
+				})
+			})
+
+			ui.Row().Style(s.Of(s.Direction(s.Horizontal), s.Width(s.Fill), s.Gap(8))).Children(func() {
+				ui.Row().Style(s.Of(
+					s.Grow(1), s.Align(s.Center), s.Justify(s.Center),
+					s.PaddingY(10), s.Radius(14),
+					s.Background(a.accentPrimary), s.TextColor(s.Palette.AccentText),
+				)).OnClick(a.saveBypassApps).Children(func() {
+					ui.Text(func() string {
+						if a.lang.Get() == i18n.LangZH {
+							return "保存"
+						}
+						return "Save"
+					}).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
+				})
 			})
 		})
 	})

@@ -95,6 +95,7 @@ type App struct {
 	autoUpdateIn  *ui.Signal[bool]
 	hideDockIn    *ui.Signal[bool]
 	showSpeedIn   *ui.Signal[bool]
+	allowLANIn    *ui.Signal[bool]
 	autoSubHrsIn  *ui.Signal[string]
 
 	// Flyout tabs & active connections
@@ -167,6 +168,7 @@ func NewApp(svc *app.Service) *App {
 		autoUpdateIn:   ui.NewSignal(settings.AutoCheckUpdates),
 		hideDockIn:     ui.NewSignal(settings.HideDockIcon),
 		showSpeedIn:    ui.NewSignal(settings.ShowMenuBarSpeed),
+		allowLANIn:     ui.NewSignal(settings.AllowLAN),
 		autoSubHrsIn:   ui.NewSignal(strconv.Itoa(settings.AutoUpdateSubHours)),
 		flyoutTab:      ui.NewSignal("nodes"),
 		conns:          ui.NewSignalFunc([]adapter.Connection(nil), nil),
@@ -257,6 +259,11 @@ func (a *App) showToast(msg string) {
 func (a *App) ready() {
 	// Confirm clean startup so MyGo's signed updater does not roll back this version.
 	mygo.Updater.ConfirmStart()
+	mygo.App.OnOpenURL(a.handleOpenURL)
+	if runtime.GOOS != "darwin" {
+		_ = mygo.App.RegisterURLScheme("clash")
+		_ = mygo.App.RegisterURLScheme("fly")
+	}
 	if a.svc.Store.Settings().AutoCheckUpdates {
 		go func() {
 			time.Sleep(5 * time.Second)

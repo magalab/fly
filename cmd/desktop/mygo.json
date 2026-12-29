@@ -4,6 +4,10 @@
   "version": "0.1.0",
   "identifier": "tech.lury.fly",
   "icon": "../../resources/icons/fly-1024.png",
+  "urlSchemes": [
+    "fly",
+    "clash"
+  ],
   "updates": {
     "publicKey": "SecdLOEbgHLsNfLIWBWKaZ1k5x+7xqob3uTFt6NCeWg=",
     "github": "magalab/fly",

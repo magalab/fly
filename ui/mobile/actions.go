@@ -2,6 +2,7 @@ package mobile
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/url"
@@ -15,6 +16,7 @@ import (
 	"github.com/magalab/fly/internal/config"
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
+	"github.com/magalab/fly/internal/subscription"
 	"github.com/magalab/fly/internal/sync/webdav"
 	"github.com/magalab/fly/internal/updater"
 )
@@ -905,5 +907,152 @@ func formatSize(b int64) string {
 		return fmt.Sprintf("%.1f KB", float64(b)/kb)
 	default:
 		return fmt.Sprintf("%d B", b)
+	}
+}
+
+func (a *App) handleOpenURL(rawURL string) {
+	trimmed := strings.TrimSpace(rawURL)
+	switch strings.ToLower(trimmed) {
+	case "fly://connect":
+		if !a.connected.Peek() {
+			a.toggleConnect()
+		}
+		return
+	case "fly://disconnect":
+		if a.connected.Peek() {
+			a.toggleConnect()
+		}
+		return
+	}
+
+	subURL, name, ok := subscription.ParseInstallURL(trimmed)
+	if !ok {
+		return
+	}
+	if a.lang.Peek() == i18n.LangZH {
+		a.showToast("正在导入订阅: " + name)
+	} else {
+		a.showToast("Importing subscription: " + name)
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+		defer cancel()
+		p, err := a.svc.AddSubscription(ctx, name, subURL)
+		mygo.RunOnMain(func() {
+			if err != nil {
+				a.showToast("导入订阅失败: " + err.Error())
+				return
+			}
+			a.syncProfiles()
+			if a.lang.Peek() == i18n.LangZH {
+				a.showToast("已导入订阅: " + p.Name)
+			} else {
+				a.showToast("Imported subscription: " + p.Name)
+			}
+		})
+	}()
+}
+
+func (a *App) openBypassAppsModal() {
+	a.appSearchIn.Set("")
+	a.showAppsModal.Set(true)
+	if a.listApps == nil || len(a.installedApps.Peek()) > 0 {
+		return
+	}
+	a.busyApps.Set(true)
+	go func() {
+		raw, err := a.listApps()
+		var list []InstalledApp
+		if err == nil && raw != "" {
+			_ = json.Unmarshal([]byte(raw), &list)
+		}
+		mygo.RunOnMain(func() {
+			a.busyApps.Set(false)
+			if err != nil {
+				a.showToast("读取应用列表失败: " + err.Error())
+				return
+			}
+			a.installedApps.Set(list)
+		})
+	}()
+}
+
+func (a *App) isAppBypassed(pkg string) bool {
+	for _, p := range a.bypassApps.Get() {
+		if p == pkg {
+			return true
+		}
+	}
+	return false
+}
+
+func (a *App) toggleBypassApp(pkg string) {
+	cur := a.bypassApps.Peek()
+	out := make([]string, 0, len(cur)+1)
+	found := false
+	for _, p := range cur {
+		if p == pkg {
+			found = true
+			continue
+		}
+		out = append(out, p)
+	}
+	if !found {
+		out = append(out, pkg)
+	}
+	a.bypassApps.Set(out)
+}
+
+func (a *App) filteredInstalledApps() []InstalledApp {
+	all := a.installedApps.Get()
+	q := strings.ToLower(strings.TrimSpace(a.appSearchIn.Get()))
+	bypassMap := make(map[string]bool)
+	for _, p := range a.bypassApps.Get() {
+		bypassMap[p] = true
+	}
+	out := make([]InstalledApp, 0, len(all))
+	for _, item := range all {
+		if q != "" && !strings.Contains(strings.ToLower(item.Label), q) && !strings.Contains(strings.ToLower(item.Package), q) {
+			continue
+		}
+		out = append(out, item)
+	}
+	sort.SliceStable(out, func(i, j int) bool {
+		bi, bj := bypassMap[out[i].Package], bypassMap[out[j].Package]
+		if bi != bj {
+			return bi
+		}
+		return strings.ToLower(out[i].Label) < strings.ToLower(out[j].Label)
+	})
+	return out
+}
+
+func (a *App) saveBypassApps() {
+	list := a.bypassApps.Peek()
+	st := a.svc.Store.Settings()
+	st.BypassApps = append([]string(nil), list...)
+	if err := a.svc.Store.UpdateSettings(st); err != nil {
+		a.showToast("保存失败: " + err.Error())
+		return
+	}
+	if a.setBypassApps != nil {
+		if err := a.setBypassApps(strings.Join(list, ",")); err != nil {
+			a.showToast("应用规则失败: " + err.Error())
+			return
+		}
+	}
+	a.showAppsModal.Set(false)
+	if a.connected.Peek() {
+		if a.lang.Peek() == i18n.LangZH {
+			a.showToast("已保存，重新连接后生效")
+		} else {
+			a.showToast("Saved — reconnect to apply")
+		}
+	} else {
+		if a.lang.Peek() == i18n.LangZH {
+			a.showToast("分应用绕过规则已保存")
+		} else {
+			a.showToast("Split tunneling rules saved")
+		}
 	}
 }

@@ -69,7 +69,15 @@ func (e *androidVPNEngine) Stop(ctx context.Context) error {
 	return err
 }
 
-func initMobilePlatform() (dataDir string, mihomoBin string, engine adapter.Engine, scanQR func() (string, error), installAPK func(string) error) {
+func initMobilePlatform() (
+	dataDir string,
+	mihomoBin string,
+	engine adapter.Engine,
+	scanQR func() (string, error),
+	installAPK func(string) error,
+	listApps func() (string, error),
+	setBypassApps func(string) error,
+) {
 	vpn, err := flyvpn.NewVPN()
 	if err != nil {
 		log.Printf("flyvpn init warning: %v", err)
@@ -90,6 +98,8 @@ func initMobilePlatform() (dataDir string, mihomoBin string, engine adapter.Engi
 		}
 		scanQR = vpn.ScanQRCode
 		installAPK = vpn.InstallAPK
+		listApps = vpn.ListInstalledApps
+		setBypassApps = vpn.SetBypassApps
 	}
 
 	if dataDir == "" {
@@ -111,5 +121,5 @@ func initMobilePlatform() (dataDir string, mihomoBin string, engine adapter.Engi
 	return dataDir, mihomoBin, &androidVPNEngine{
 		SubprocessAdapter: sub,
 		vpn:               vpn,
-	}, scanQR, installAPK
+	}, scanQR, installAPK, listApps, setBypassApps
 }

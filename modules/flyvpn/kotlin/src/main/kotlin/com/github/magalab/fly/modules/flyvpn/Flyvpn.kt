@@ -4,6 +4,7 @@ import android.Manifest
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -228,6 +229,62 @@ private class AndroidVPN : VPN {
     override fun deleteSecret(key: String) {
         val prefs = PluginHost.context.getSharedPreferences("fly_secrets", Context.MODE_PRIVATE)
         prefs.edit().remove(key).apply()
+    }
+
+    override fun setBypassApps(packagesCSV: String) {
+        val prefs = PluginHost.context.getSharedPreferences(FlyVpnService.PREFS_NAME, Context.MODE_PRIVATE)
+        prefs.edit().putString(FlyVpnService.KEY_BYPASS_APPS, packagesCSV).apply()
+    }
+
+    override fun listInstalledApps(): String {
+        val ctx = PluginHost.context
+        val pm = ctx.packageManager
+        val intent = Intent(Intent.ACTION_MAIN).apply {
+            addCategory(Intent.CATEGORY_LAUNCHER)
+        }
+        val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            pm.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+        } else {
+            @Suppress("DEPRECATION")
+            pm.queryIntentActivities(intent, 0)
+        }
+        val seen = HashSet<String>()
+        val items = ArrayList<Pair<String, String>>()
+        for (ri in activities) {
+            val pkg = ri.activityInfo?.packageName ?: continue
+            if (pkg == ctx.packageName || !seen.add(pkg)) continue
+            val label = try {
+                ri.loadLabel(pm)?.toString()?.trim().orEmpty()
+            } catch (_: Throwable) {
+                ""
+            }.ifEmpty { pkg }
+            items.add(pkg to label)
+        }
+        items.sortBy { it.second.lowercase() }
+        val sb = StringBuilder("[")
+        for ((idx, pair) in items.withIndex()) {
+            if (idx > 0) sb.append(',')
+            sb.append("{\"package\":\"").append(escapeJson(pair.first))
+                .append("\",\"label\":\"").append(escapeJson(pair.second))
+                .append("\"}")
+        }
+        sb.append(']')
+        return sb.toString()
+    }
+
+    private fun escapeJson(s: String): String {
+        val out = StringBuilder(s.length)
+        for (c in s) {
+            when (c) {
+                '\\' -> out.append("\\\\")
+                '"' -> out.append("\\\"")
+                '\n' -> out.append("\\n")
+                '\r' -> out.append("\\r")
+                '\t' -> out.append("\\t")
+                else -> out.append(c)
+            }
+        }
+        return out.toString()
     }
 }
 

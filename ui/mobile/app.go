@@ -17,10 +17,18 @@ import (
 	"github.com/magalab/fly/resources/icons"
 )
 
-// Options configures optional platform capabilities (such as native QR scanning and APK install).
+// Options configures optional platform capabilities (such as native QR scanning, APK install, and per-app bypass).
 type Options struct {
-	ScanQR     func() (string, error)
-	InstallAPK func(apkPath string) error
+	ScanQR        func() (string, error)
+	InstallAPK    func(apkPath string) error
+	ListApps      func() (string, error)
+	SetBypassApps func(packagesCSV string) error
+}
+
+// InstalledApp describes a launchable Android app for split-tunneling bypass selection.
+type InstalledApp struct {
+	Package string `json:"package"`
+	Label   string `json:"label"`
 }
 
 // ProxyItem represents a single selectable proxy node in the mobile UI.
@@ -40,11 +48,13 @@ type proxyPair struct {
 
 // App is the tab-free, single-screen Material Design 3 mobile application for Fly.
 type App struct {
-	svc        *app.Service
-	scanQR     func() (string, error)
-	installAPK func(string) error
-	win        *mygo.Window
-	logo       *ui.Bitmap
+	svc           *app.Service
+	scanQR        func() (string, error)
+	installAPK    func(string) error
+	listApps      func() (string, error)
+	setBypassApps func(string) error
+	win           *mygo.Window
+	logo          *ui.Bitmap
 
 	lang        *ui.Signal[string]
 	themeMode   *ui.Signal[string]
@@ -87,9 +97,14 @@ type App struct {
 	busyTest     *ui.Signal[bool]
 	autoTested   bool
 
-	// WebDAV Sync & About Modal state
+	// WebDAV Sync, About & Per-App Bypass Modal state
 	showWebDAVModal *ui.Signal[bool]
 	showAboutModal  *ui.Signal[bool]
+	showAppsModal   *ui.Signal[bool]
+	installedApps   *ui.Signal[[]InstalledApp]
+	bypassApps      *ui.Signal[[]string]
+	appSearchIn     *ui.Signal[string]
+	busyApps        *ui.Signal[bool]
 	updateStatus    *ui.Signal[string]
 	busyUpdate      *ui.Signal[bool]
 	pendingRel      *updater.Release
@@ -118,6 +133,8 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 		svc:             svc,
 		scanQR:          opt.ScanQR,
 		installAPK:      opt.InstallAPK,
+		listApps:        opt.ListApps,
+		setBypassApps:   opt.SetBypassApps,
 		logo:            logoBmp,
 		lang:            ui.NewSignal(st.Language),
 		themeMode:       ui.NewSignal(st.Theme),
@@ -155,6 +172,11 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 		busyTest:        ui.NewSignal(false),
 		showWebDAVModal: ui.NewSignal(false),
 		showAboutModal:  ui.NewSignal(false),
+		showAppsModal:   ui.NewSignal(false),
+		installedApps:   ui.NewSignalFunc([]InstalledApp(nil), nil),
+		bypassApps:      ui.NewSignalFunc(append([]string(nil), st.BypassApps...), nil),
+		appSearchIn:     ui.NewSignal(""),
+		busyApps:        ui.NewSignal(false),
 		updateStatus:    ui.NewSignal(""),
 		busyUpdate:      ui.NewSignal(false),
 		webdavURLIn:     ui.NewSignal(st.WebDAVURL),
@@ -206,6 +228,7 @@ func (a *App) Run() error {
 			Height:  844,
 			Content: ui.View(a.view),
 		})
+		mygo.App.OnOpenURL(a.handleOpenURL)
 
 		if a.autoConnect.Peek() {
 			go a.runAutoConnect()
@@ -250,6 +273,9 @@ func (a *App) view() {
 
 		// Layer 4: About Modal Dialog
 		ui.Show(a.showAboutModal, a.aboutModal)
+
+		// Layer 5: Per-App Split Tunneling Modal Dialog
+		ui.Show(a.showAppsModal, a.bypassAppsModal)
 	})
 }
 

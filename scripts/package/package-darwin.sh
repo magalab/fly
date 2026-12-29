@@ -63,6 +63,18 @@ cat > "${CONTENTS}/Info.plist" <<EOF
   <string>13.0</string>
   <key>NSHighResolutionCapable</key>
   <true/>
+  <key>CFBundleURLTypes</key>
+  <array>
+    <dict>
+      <key>CFBundleURLName</key>
+      <string>${BUNDLE_ID}</string>
+      <key>CFBundleURLSchemes</key>
+      <array>
+        <string>fly</string>
+        <string>clash</string>
+      </array>
+    </dict>
+  </array>
 </dict>
 </plist>
 EOF

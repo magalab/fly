@@ -26,4 +26,8 @@ type VPN interface {
 	LoadSecret(key string) (string, error)
 	// DeleteSecret removes a stored secret.
 	DeleteSecret(key string) error
+	// SetBypassApps persists comma-separated Android package names to exclude from the VPN tunnel.
+	SetBypassApps(packagesCSV string) error
+	// ListInstalledApps returns a JSON array of launchable installed apps [{"package":"...","label":"..."}].
+	ListInstalledApps() (string, error)
 }
