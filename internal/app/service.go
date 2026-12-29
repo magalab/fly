@@ -568,17 +568,70 @@ func (s *Service) SyncWebDAV(ctx context.Context, strategy webdav.Strategy) (web
 		if res.Downloaded.Settings.TestURL != "" {
 			st.TestURL = res.Downloaded.Settings.TestURL
 		}
-		// Import any remote URL subscriptions that don't yet exist locally.
+		st.AllowLAN = res.Downloaded.Settings.AllowLAN
+
+		// Import ALL remote URL subscriptions that don't yet exist locally.
+		// Fetch concurrently with independent per-subscription timeouts so one slow/blocked
+		// upstream never starves others; if an upstream is unreachable (e.g. new device
+		// before proxy is connected), still persist the subscription entry so nothing is lost.
 		existingBySource := make(map[string]bool)
 		for _, lp := range s.Store.List() {
 			if lp.Source != "" {
 				existingBySource[lp.Source] = true
 			}
 		}
+
+		var pending []webdav.SyncedProfile
 		for _, rp := range res.Downloaded.Profiles {
 			if rp.Type == config.ProfileRemote && rp.Source != "" && !existingBySource[rp.Source] {
-				_, _ = s.AddSubscription(ctx, rp.Name, rp.Source)
+				existingBySource[rp.Source] = true
+				pending = append(pending, rp)
 			}
+		}
+
+		type fetchOutcome struct {
+			rp  webdav.SyncedProfile
+			sub subscription.Result
+			err error
+		}
+		outcomes := make([]fetchOutcome, len(pending))
+		var wg sync.WaitGroup
+		for i, rp := range pending {
+			wg.Add(1)
+			go func(idx int, item webdav.SyncedProfile) {
+				defer wg.Done()
+				fctx, cancel := context.WithTimeout(context.Background(), 12*time.Second)
+				defer cancel()
+				fetched, fErr := s.Fetcher.Fetch(fctx, item.Source)
+				outcomes[idx] = fetchOutcome{rp: item, sub: fetched, err: fErr}
+			}(i, rp)
+		}
+		wg.Wait()
+
+		const placeholderYAML = "mixed-port: 7890\nmode: rule\nproxies: []\nproxy-groups: []\nrules:\n  - MATCH,DIRECT\n"
+		deferredCount := 0
+		for _, oc := range outcomes {
+			var (
+				added config.Profile
+				aErr  error
+			)
+			if oc.err == nil && len(oc.sub.RawYAML) > 0 {
+				added, aErr = s.Store.Add(oc.rp.Name, config.ProfileRemote, oc.rp.Source, oc.sub.RawYAML, oc.sub.Metadata)
+			} else {
+				deferredCount++
+				meta := make(map[string]string, len(oc.rp.Metadata)+1)
+				for k, v := range oc.rp.Metadata {
+					meta[k] = v
+				}
+				meta["sync_pending_refresh"] = "true"
+				added, aErr = s.Store.Add(oc.rp.Name, config.ProfileRemote, oc.rp.Source, []byte(placeholderYAML), meta)
+			}
+			if aErr == nil && hasOverride(oc.rp.UserOverride) {
+				_, _ = s.Store.UpdateOverride(added.ID, oc.rp.UserOverride)
+			}
+		}
+		if deferredCount > 0 {
+			res.Message = fmt.Sprintf("已同步 %d 个订阅（%d 个因网络暂不可达，连接代理后点刷新即可拉取）", len(pending), deferredCount)
 		}
 	}
 
@@ -676,4 +729,18 @@ func (s *Service) validateYAML(ctx context.Context, raw []byte) error {
 func fileExists(path string) bool {
 	info, err := os.Stat(path)
 	return err == nil && !info.IsDir()
+}
+
+func hasOverride(ov config.Override) bool {
+	return ov.MixedPort != nil ||
+		ov.AllowLan != nil ||
+		ov.Mode != "" ||
+		ov.LogLevel != "" ||
+		ov.ExternalController != nil ||
+		ov.ExternalControllerUnix != nil ||
+		ov.Secret != nil ||
+		len(ov.DNS) > 0 ||
+		len(ov.TUN) > 0 ||
+		len(ov.PrependRules) > 0 ||
+		len(ov.AppendRules) > 0
 }
