@@ -21,7 +21,7 @@ const (
 
 // CurrentVersion is the semantic version of this Fly build.
 // Override at build time via -ldflags "-X github.com/magalab/fly/internal/updater.CurrentVersion=x.y.z".
-var CurrentVersion = "0.1.0"
+var CurrentVersion = "0.2.0"
 
 // Release describes a newer version discovered from GitHub Releases.
 type Release struct {
