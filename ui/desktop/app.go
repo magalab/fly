@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/egoist/mygo"
+	mygoupdater "github.com/egoist/mygo/plugins/updater"
 	s "github.com/egoist/mygo/style"
 	"github.com/egoist/mygo/ui"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/magalab/fly/internal/config"
 	"github.com/magalab/fly/internal/engine/adapter"
 	"github.com/magalab/fly/internal/i18n"
+	"github.com/magalab/fly/internal/updater"
 	"github.com/magalab/fly/resources/icons"
 )
 
@@ -113,11 +115,9 @@ type App struct {
 	speedText     *ui.Signal[string]
 	totalText     *ui.Signal[string]
 	stopTraffic   func()
-	helperStatus  *ui.Signal[string]
-	tunActive     *ui.Signal[bool]
-	updateStatus  *ui.Signal[string]
-	busyUpdate    *ui.Signal[bool]
-	pendingUpdate *mygo.Update
+	helperStatus *ui.Signal[string]
+	tunActive    *ui.Signal[bool]
+	updateAvail  *ui.Signal[string]
 }
 
 // NewApp constructs the refined macOS-native desktop UI bound to app.Service.
@@ -183,8 +183,7 @@ func NewApp(svc *app.Service) *App {
 		totalText:      ui.NewSignal("↑ 0 B  ↓ 0 B"),
 		helperStatus:   ui.NewSignal("未检测到特权 Helper"),
 		tunActive:      ui.NewSignal(false),
-		updateStatus:   ui.NewSignal(""),
-		busyUpdate:     ui.NewSignal(false),
+		updateAvail:    ui.NewSignal(""),
 	}
 
 	a.syncProfilesFromStore()
@@ -213,6 +212,9 @@ func (a *App) SetSilentStart(silent bool) {
 // Run starts the MyGo application loop.
 func (a *App) Run() error {
 	mygo.App.SetName("Fly")
+	mygo.Use(mygoupdater.New(mygoupdater.Options{
+		DisableAutomaticChecks: !a.svc.Store.Settings().AutoCheckUpdates,
+	}))
 	mygo.App.WhenReady(a.ready)
 	mygo.App.OnWillQuit(func(*mygo.QuitEvent) {
 		a.stopTrafficWatcher()
@@ -259,16 +261,18 @@ func (a *App) showToast(msg string) {
 func (a *App) ready() {
 	// Confirm clean startup so MyGo's signed updater does not roll back this version.
 	mygo.Updater.ConfirmStart()
+	go updater.CleanLeftovers()
+	mygoupdater.OnChange(func() {
+		a.updateAvail.Set(mygoupdater.AvailableVersion())
+	})
+	mygoupdater.OnInstalled(func() {
+		a.stopTrafficWatcher()
+		a.svc.Shutdown()
+	})
 	mygo.App.OnOpenURL(a.handleOpenURL)
 	if runtime.GOOS != "darwin" {
 		_ = mygo.App.RegisterURLScheme("clash")
 		_ = mygo.App.RegisterURLScheme("fly")
-	}
-	if a.svc.Store.Settings().AutoCheckUpdates {
-		go func() {
-			time.Sleep(5 * time.Second)
-			a.checkDesktopUpdate(true)
-		}()
 	}
 
 	a.applyTheme(a.themeMode.Peek())

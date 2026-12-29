@@ -564,22 +564,16 @@ func (a *App) settingsView() {
 				ui.Text("Fly v" + appVersion()).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
 				ui.Text("·  Mihomo").Style(mutedStyle)
 				ui.Spacer()
-				ui.Show(func() bool { return a.updateStatus.Get() != "" }, func() {
-					ui.Text(a.updateStatus).Style(s.Of(s.FontSize(12), s.TextColor(s.Palette.TextMuted)))
+				ui.Show(func() bool { return a.updateAvail.Get() != "" }, func() {
+					ui.Text(func() string {
+						v := a.updateAvail.Get()
+						if a.lang.Get() == i18n.LangZH {
+							return "发现新版本 v" + v
+						}
+						return "v" + v + " available"
+					}).Style(s.Of(s.FontSize(12), s.TextColor(a.accentFG)))
 				})
 				ui.Button(func() string {
-					if a.busyUpdate.Get() {
-						if a.lang.Get() == i18n.LangZH {
-							return "处理中…"
-						}
-						return "Working…"
-					}
-					if a.pendingUpdate != nil {
-						if a.lang.Get() == i18n.LangZH {
-							return "立即更新 v" + a.pendingUpdate.Version
-						}
-						return "Install v" + a.pendingUpdate.Version
-					}
 					if a.lang.Get() == i18n.LangZH {
 						return "检查更新"
 					}
