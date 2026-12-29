@@ -21,6 +21,13 @@ import (
 	"github.com/magalab/fly/internal/updater"
 )
 
+func appVersion() string {
+	if v := strings.TrimSpace(mygo.App.Version()); v != "" {
+		return strings.TrimPrefix(v, "v")
+	}
+	return updater.CurrentVersion
+}
+
 func isAutoSelectNode(p ProxyItem) bool {
 	t := strings.ToLower(p.Type)
 	if t == "urltest" || t == "fallback" || t == "loadbalance" {
@@ -725,7 +732,8 @@ func (a *App) handleMobileUpdateClick() {
 	go func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
 		defer cancel()
-		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, updater.CurrentVersion, ".apk")
+		curVer := appVersion()
+		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, curVer, ".apk")
 		mygo.RunOnMain(func() {
 			a.busyUpdate.Set(false)
 			if err != nil {
@@ -734,9 +742,9 @@ func (a *App) handleMobileUpdateClick() {
 			}
 			if rel == nil {
 				if a.lang.Peek() == i18n.LangZH {
-					a.updateStatus.Set("已是最新版本 (v" + updater.CurrentVersion + ")")
+					a.updateStatus.Set("已是最新版本 (v" + curVer + ")")
 				} else {
-					a.updateStatus.Set("Up to date (v" + updater.CurrentVersion + ")")
+					a.updateStatus.Set("Up to date (v" + curVer + ")")
 				}
 				return
 			}

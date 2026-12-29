@@ -8,7 +8,6 @@ import (
 	"github.com/egoist/mygo/ui"
 	"github.com/magalab/fly/internal/i18n"
 	"github.com/magalab/fly/internal/sync/webdav"
-	"github.com/magalab/fly/internal/updater"
 )
 
 func (a *App) subscriptionModal() {
@@ -141,9 +140,9 @@ func (a *App) aboutModal() {
 			ui.Text("Fly").Style(s.Of(s.FontSize(20), s.FontWeight(s.Bold)))
 			ui.Text(func() string {
 				if v := a.statusText.Get(); v != "" {
-					return "v" + updater.CurrentVersion + " · Mihomo " + v
+					return "v" + appVersion() + " · Mihomo " + v
 				}
-				return "v" + updater.CurrentVersion + " · Mihomo Meta Core"
+				return "v" + appVersion() + " · Mihomo Meta Core"
 			}).Style(mMuted)
 			ui.Text(func() string {
 				if a.lang.Get() == i18n.LangZH {

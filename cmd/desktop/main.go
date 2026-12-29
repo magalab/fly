@@ -5,7 +5,9 @@ import (
 	"log"
 	"os"
 	"path/filepath"
+	"runtime"
 
+	"github.com/egoist/mygo"
 	"github.com/magalab/fly/internal/app"
 	"github.com/magalab/fly/internal/engine/mihomo"
 	"github.com/magalab/fly/internal/network"
@@ -26,7 +28,7 @@ func main() {
 
 	dataDir := resolveDataDir(wd)
 	workDir := filepath.Join(dataDir, "runtime")
-	mihomoBin := filepath.Join(wd, "bin", "mihomo")
+	mihomoBin := resolveMihomoBin(wd)
 
 	store, err := profile.NewStore(dataDir)
 	if err != nil {
@@ -79,8 +81,26 @@ func resolveDataDir(fallbackWD string) string {
 	return filepath.Join(fallbackWD, "runtime-data")
 }
 
+func resolveMihomoBin(wd string) string {
+	binName := "mihomo"
+	if runtime.GOOS == "windows" {
+		binName = "mihomo.exe"
+	}
+	if resDir, err := mygo.App.Path(mygo.PathResources); err == nil && resDir != "" {
+		candidate := filepath.Join(resDir, binName)
+		if info, err := os.Stat(candidate); err == nil && !info.IsDir() {
+			return candidate
+		}
+	}
+	return filepath.Join(wd, "bin", binName)
+}
+
 func candidateSamplePaths(wd string) []string {
-	paths := []string{filepath.Join(wd, "resources", "defaults", "sample-clash.yaml")}
+	var paths []string
+	if resDir, err := mygo.App.Path(mygo.PathResources); err == nil && resDir != "" {
+		paths = append(paths, filepath.Join(resDir, "sample-clash.yaml"))
+	}
+	paths = append(paths, filepath.Join(wd, "resources", "defaults", "sample-clash.yaml"))
 	if exe, err := os.Executable(); err == nil {
 		exeDir := filepath.Dir(exe)
 		paths = append(paths,

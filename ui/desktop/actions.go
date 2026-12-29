@@ -22,6 +22,13 @@ import (
 	"github.com/magalab/fly/resources/icons"
 )
 
+func appVersion() string {
+	if v := strings.TrimSpace(mygo.App.Version()); v != "" {
+		return strings.TrimPrefix(v, "v")
+	}
+	return updater.CurrentVersion
+}
+
 func (a *App) applyEngineStatus(st adapter.EngineStatus) {
 	a.engineState.Set(string(st.State))
 	running := st.State == adapter.StateRunning
@@ -459,8 +466,10 @@ func (a *App) saveSettings() {
 		}
 	}
 	a.mixedPort.Set(port)
-	if exe, err := os.Executable(); err == nil {
-		_ = autostart.SetEnabled(st.AutoStart, exe)
+	if err := mygo.App.SetOpenAtLogin(st.AutoStart); err != nil {
+		if exe, exeErr := os.Executable(); exeErr == nil {
+			_ = autostart.SetEnabled(st.AutoStart, exe)
+		}
 	}
 	if oldPort != port {
 		a.showToast(fmt.Sprintf("正在将代理端口切换至 127.0.0.1:%d...", port))
@@ -664,7 +673,7 @@ func (a *App) checkDesktopUpdate(silent bool) {
 		}
 
 		// Dev / unbundled fallback: query GitHub Releases directly.
-		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, updater.CurrentVersion, "")
+		rel, err := updater.CheckGitHubLatest(ctx, nil, "", updater.DefaultGitHubRepo, appVersion(), "")
 		mygo.RunOnMain(func() {
 			a.busyUpdate.Set(false)
 			if err != nil {

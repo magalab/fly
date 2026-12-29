@@ -227,7 +227,13 @@ jobs:
         run: ./scripts/build/build-mihomo-android.sh
 
       - name: Build Android APK & AAB
-        run: ./scripts/build/build-android.sh
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+            VERSION="0.1.0"
+          fi
+          python3 -c 'import json,sys; p="cmd/mobile/mygo.json"; d=json.load(open(p)); d["version"]=sys.argv[1]; json.dump(d,open(p,"w"),indent=2)' "${VERSION}"
+          ./scripts/build/build-android.sh
 
       - name: Collect Android artifacts
         run: |
@@ -254,6 +260,10 @@ jobs:
         with:
           path: artifacts
           merge-multiple: true
+
+      - name: Generate SHA256SUMS
+        working-directory: artifacts
+        run: sha256sum * > SHA256SUMS
 
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
