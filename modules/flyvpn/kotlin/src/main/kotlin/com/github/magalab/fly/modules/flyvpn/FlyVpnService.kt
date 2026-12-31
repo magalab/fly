@@ -210,7 +210,7 @@ class FlyVpnService : VpnService() {
         builder
             .setContentTitle("Fly")
             .setContentText("Proxy active")
-            .setSmallIcon(android.R.drawable.ic_menu_compass)
+            .setSmallIcon(R.drawable.ic_fly_stat)
             .setOngoing(true)
             .addAction(
                 Notification.Action.Builder(

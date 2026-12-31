@@ -641,6 +641,65 @@ func (s *Service) SyncWebDAV(ctx context.Context, strategy webdav.Strategy) (web
 	return res, nil
 }
 
+// RefreshPendingSubscriptions retries fetching any remote subscriptions that were
+// saved as offline placeholders during WebDAV sync (marked sync_pending_refresh=true).
+// Returns the number of subscriptions successfully refreshed.
+func (s *Service) RefreshPendingSubscriptions(ctx context.Context) int {
+	var pending []config.Profile
+	for _, p := range s.Store.List() {
+		if p.Type == config.ProfileRemote && p.Source != "" && p.Metadata["sync_pending_refresh"] == "true" {
+			pending = append(pending, p)
+		}
+	}
+	if len(pending) == 0 {
+		return 0
+	}
+	var (
+		mu      sync.Mutex
+		updated int
+		wg      sync.WaitGroup
+	)
+	for _, p := range pending {
+		wg.Add(1)
+		go func(id string) {
+			defer wg.Done()
+			rctx, cancel := context.WithTimeout(ctx, 15*time.Second)
+			defer cancel()
+			if _, err := s.RefreshSubscription(rctx, id); err == nil {
+				mu.Lock()
+				updated++
+				mu.Unlock()
+			}
+		}(p.ID)
+	}
+	wg.Wait()
+	return updated
+}
+
+// FlushFakeIP clears the running Mihomo engine's Fake-IP DNS cache.
+func (s *Service) FlushFakeIP(ctx context.Context) error {
+	type fakeIPFlusher interface {
+		FlushFakeIP(context.Context) error
+	}
+	eng, ok := s.Runtime.Engine().(fakeIPFlusher)
+	if !ok {
+		return errors.New("当前内核不支持清空 Fake-IP 缓存")
+	}
+	return eng.FlushFakeIP(ctx)
+}
+
+// UpdateGeo triggers the running Mihomo engine to update GeoIP/GeoSite databases.
+func (s *Service) UpdateGeo(ctx context.Context) error {
+	type geoUpdater interface {
+		UpdateGeo(context.Context) error
+	}
+	eng, ok := s.Runtime.Engine().(geoUpdater)
+	if !ok {
+		return errors.New("当前内核不支持更新 Geo 数据库")
+	}
+	return eng.UpdateGeo(ctx)
+}
+
 // HelperHealth checks whether the privileged TUN helper service is installed and running.
 func (s *Service) HelperHealth(ctx context.Context) (helper.HealthResponse, error) {
 	if s.Helper == nil {

@@ -510,6 +510,18 @@ func (a *App) settingsView() {
 					ui.Text(a.tr("settings.sync_mins")).Style(s.Width(100))
 					ui.TextInput(a.autoSyncMinIn).Placeholder("0").Style(s.Width(80))
 					ui.Spacer()
+					ui.Button(func() string {
+						if a.lang.Get() == i18n.LangZH {
+							return "清空 Fake-IP"
+						}
+						return "Flush Fake-IP"
+					}).OnClick(a.flushFakeIP)
+					ui.Button(func() string {
+						if a.lang.Get() == i18n.LangZH {
+							return "更新 Geo"
+						}
+						return "Update Geo"
+					}).OnClick(a.updateGeoData)
 					a.primaryIconBtn(svgCheck, "settings.save", a.saveSettings)
 				})
 			})

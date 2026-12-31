@@ -32,7 +32,7 @@
         <service
             android:name="com.github.magalab.fly.modules.flyvpn.FlyTileService"
             android:exported="true"
-            android:icon="@android:drawable/ic_menu_compass"
+            android:icon="@drawable/ic_fly_stat"
             android:label="Fly"
             android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">
             <intent-filter>

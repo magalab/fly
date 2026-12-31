@@ -195,6 +195,14 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 				a.statusText.Set(est.Version)
 				a.startTraffic()
 				a.refreshProxies()
+				go func() {
+					if n := a.svc.RefreshPendingSubscriptions(context.Background()); n > 0 {
+						mygo.RunOnMain(func() {
+							a.syncProfiles()
+							a.refreshProxies()
+						})
+					}
+				}()
 			} else {
 				a.autoTested = false
 				a.stopTrafficWatch()
@@ -474,7 +482,7 @@ func (a *App) mainScreen() {
 					ui.Row().Style(mRowH).OnClick(func() {
 						a.subsExpanded.Set(!a.subsExpanded.Peek())
 					}).Children(func() {
-						ui.Text(a.tr("profiles.title")).Style(mSecTitle)
+						ui.Text(a.tr("profiles.title")).Style(s.Of(mSecTitle, s.SingleLine(true)))
 						ui.Text(func() string {
 							n := len(a.profiles.Get())
 							if n == 0 {
@@ -489,8 +497,7 @@ func (a *App) mainScreen() {
 								return fmt.Sprintf("(%d) · %s %s", n, cur, arrow)
 							}
 							return fmt.Sprintf("(%d) %s", n, arrow)
-						}).Style(mTiny)
-						ui.Spacer()
+						}).Style(s.Of(mTiny, s.Grow(1), s.Width(0), s.SingleLine(true)))
 						if a.scanQR != nil {
 							a.m3IconBtn(svgQRCode, func() bool { return a.busyQR.Get() }, false, a.scanSubscriptionQR)
 						}
@@ -652,6 +659,41 @@ func (a *App) mainScreen() {
 								a.m3CompactIconBtn(svgClose, false, func() {
 									a.searchIn.Set("")
 									a.showSearch.Set(false)
+								})
+							})
+						})
+
+						// Empty state guide when connected but no selectable nodes exist yet
+						ui.Show(func() bool { return len(pairs()) == 0 }, func() {
+							ui.Column().Style(s.Of(
+								s.Width(s.Fill), s.Padding(20), s.Radius(18), s.Gap(10),
+								s.Align(s.Center), s.Justify(s.Center),
+								a.m3Card(),
+							)).Children(func() {
+								ui.Text(func() string {
+									if a.lang.Get() == i18n.LangZH {
+										return "当前订阅暂无可用代理节点"
+									}
+									return "No proxy nodes in current profile"
+								}).Style(s.Of(s.FontSize(13), s.FontWeight(s.Semibold)))
+								ui.Row().Style(s.Of(
+									s.Direction(s.Horizontal), s.Align(s.Center), s.Justify(s.Center),
+									s.PaddingX(14), s.PaddingY(7), s.Radius(12), s.Gap(6),
+									s.Background(a.accentContainer), s.TextColor(a.accentOnContainer),
+								)).OnClick(func() {
+									if id := a.activeProfID.Peek(); id != "" {
+										a.refreshSub(id)
+									} else {
+										a.refreshProxies()
+									}
+								}).Children(func() {
+									ui.Icon(svgRefresh).Style(s.Of(s.Width(13), s.Height(13)))
+									ui.Text(func() string {
+										if a.lang.Get() == i18n.LangZH {
+											return "刷新当前订阅"
+										}
+										return "Refresh Subscription"
+									}).Style(s.Of(s.FontSize(12), s.FontWeight(s.Semibold)))
 								})
 							})
 						})

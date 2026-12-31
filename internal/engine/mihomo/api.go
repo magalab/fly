@@ -105,6 +105,16 @@ func (a *SubprocessAdapter) CloseConnection(ctx context.Context, id string) erro
 	return a.doJSON(ctx, http.MethodDelete, "/connections/"+url.PathEscape(id), nil, nil)
 }
 
+// FlushFakeIP clears Mihomo's in-memory Fake-IP DNS cache via POST /cache/fakeip/flush.
+func (a *SubprocessAdapter) FlushFakeIP(ctx context.Context) error {
+	return a.doJSON(ctx, http.MethodPost, "/cache/fakeip/flush", nil, nil)
+}
+
+// UpdateGeo triggers Mihomo to update GeoIP/GeoSite databases via POST /configs/geo.
+func (a *SubprocessAdapter) UpdateGeo(ctx context.Context) error {
+	return a.doJSON(ctx, http.MethodPost, "/configs/geo", nil, nil)
+}
+
 // GetConnections fetches currently active connections from Mihomo's GET /connections endpoint.
 func (a *SubprocessAdapter) GetConnections(ctx context.Context) ([]adapter.Connection, error) {
 	var resp struct {

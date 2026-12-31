@@ -52,6 +52,14 @@ func (a *App) applyEngineStatus(st adapter.EngineStatus) {
 
 	if running {
 		a.startTrafficWatcher()
+		go func() {
+			if n := a.svc.RefreshPendingSubscriptions(context.Background()); n > 0 {
+				mygo.RunOnMain(func() {
+					a.syncProfilesFromStore()
+					a.refreshProxies()
+				})
+			}
+		}()
 	} else {
 		a.stopTrafficWatcher()
 		a.speedText.Set("↑ 0 B/s  ↓ 0 B/s")
@@ -644,6 +652,65 @@ func (a *App) handleDesktopUpdateClick() {
 				a.showToast("GitHub 发现新版本 v" + rel.Version)
 			} else {
 				a.showToast("New release v" + rel.Version + " on GitHub")
+			}
+		})
+	}()
+}
+
+func (a *App) flushFakeIP() {
+	if !a.engineRunning.Peek() {
+		if a.lang.Peek() == i18n.LangZH {
+			a.showToast("请先连接代理内核")
+		} else {
+			a.showToast("Connect proxy core first")
+		}
+		return
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		err := a.svc.FlushFakeIP(ctx)
+		mygo.RunOnMain(func() {
+			if err != nil {
+				a.showToast("清空 Fake-IP 缓存失败: " + err.Error())
+				return
+			}
+			if a.lang.Peek() == i18n.LangZH {
+				a.showToast("已清空 Fake-IP 缓存")
+			} else {
+				a.showToast("Fake-IP cache flushed")
+			}
+		})
+	}()
+}
+
+func (a *App) updateGeoData() {
+	if !a.engineRunning.Peek() {
+		if a.lang.Peek() == i18n.LangZH {
+			a.showToast("请先连接代理内核")
+		} else {
+			a.showToast("Connect proxy core first")
+		}
+		return
+	}
+	if a.lang.Peek() == i18n.LangZH {
+		a.showToast("正在更新 GeoIP / GeoSite 数据库…")
+	} else {
+		a.showToast("Updating GeoIP / GeoSite databases…")
+	}
+	go func() {
+		ctx, cancel := context.WithTimeout(context.Background(), 90*time.Second)
+		defer cancel()
+		err := a.svc.UpdateGeo(ctx)
+		mygo.RunOnMain(func() {
+			if err != nil {
+				a.showToast("更新 Geo 数据库失败: " + err.Error())
+				return
+			}
+			if a.lang.Peek() == i18n.LangZH {
+				a.showToast("Geo 数据库已更新")
+			} else {
+				a.showToast("Geo databases updated")
 			}
 		})
 	}()
