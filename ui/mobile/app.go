@@ -144,8 +144,8 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 		isDark:          ui.NewSignal(false),
 		connected:       ui.NewSignal(false),
 		statusText:      ui.NewSignal(""),
-		speedText:       ui.NewSignal("↑ 0 B/s  ↓ 0 B/s"),
-		totalText:       ui.NewSignal("↑ 0 B  ↓ 0 B"),
+		speedText:       ui.NewSignal("↑0B/s ↓0B/s"),
+		totalText:       ui.NewSignal("↑0B ↓0B"),
 		toastText:       ui.NewSignal(""),
 		activeProfName:  ui.NewSignal(""),
 		activeProfID:    ui.NewSignal(""),
@@ -198,8 +198,8 @@ func NewApp(svc *app.Service, opts ...Options) *App {
 			} else {
 				a.autoTested = false
 				a.stopTrafficWatch()
-				a.speedText.Set("↑ 0 B/s  ↓ 0 B/s")
-				a.totalText.Set("↑ 0 B  ↓ 0 B")
+				a.speedText.Set("↑0B/s ↓0B/s")
+				a.totalText.Set("↑0B ↓0B")
 				a.statusText.Set("")
 				a.activeNodeName.Set("")
 				a.pingText.Set("")
@@ -286,15 +286,15 @@ func (a *App) mainScreen() {
 
 	ui.Column().Style(s.Of(mShell, s.PaddingX(16), s.PaddingTop(10), s.PaddingBottom(8), s.Gap(8))).Children(func() {
 		// Top App Bar: Logo (tap for About) + Compact Live Speed/Traffic | Auto + WebDAV + Theme + Language
-		ui.Row().Style(mRowH).Children(func() {
+		ui.Row().Style(s.Of(mRowH, s.Gap(6))).Children(func() {
 			if a.logo != nil {
 				ui.Image(a.logo).Style(s.Of(s.Width(30), s.Height(30), s.Radius(8))).OnClick(func() {
 					a.showAboutModal.Set(true)
 				})
 			}
-			ui.Column().Style(s.Of(s.Grow(1), s.Gap(1))).Children(func() {
-				ui.Text(a.speedText).Style(s.Of(s.FontSize(11), s.FontWeight(s.Semibold)))
-				ui.Text(a.totalText).Style(s.Of(s.FontSize(10), s.TextColor(s.Palette.TextMuted)))
+			ui.Column().Style(s.Of(s.Grow(1), s.Width(0), s.Gap(1))).Children(func() {
+				ui.Text(a.speedText).Style(s.Of(s.FontSize(11), s.FontWeight(s.Semibold), s.SingleLine(true)))
+				ui.Text(a.totalText).Style(s.Of(s.FontSize(10), s.TextColor(s.Palette.TextMuted), s.SingleLine(true)))
 			})
 
 			// Auto-Connect on launch toggle icon

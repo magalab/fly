@@ -381,8 +381,8 @@ func (a *App) startTraffic() {
 		_ = a.svc.Runtime.Engine().StreamTraffic(ctx, func(sample adapter.TrafficSample) {
 			up += sample.Up
 			down += sample.Down
-			sp := fmt.Sprintf("↑ %s/s  ↓ %s/s", formatSize(sample.Up), formatSize(sample.Down))
-			tot := fmt.Sprintf("↑ %s  ↓ %s", formatSize(up), formatSize(down))
+			sp := fmt.Sprintf("↑%s/s ↓%s/s", formatCompactSize(sample.Up), formatCompactSize(sample.Down))
+			tot := fmt.Sprintf("↑%s ↓%s", formatCompactSize(up), formatCompactSize(down))
 			mygo.RunOnMain(func() {
 				a.speedText.Set(sp)
 				a.totalText.Set(tot)
@@ -898,6 +898,34 @@ func compactTraffic(raw string) string {
 	s = strings.ReplaceAll(s, ".00 TB", "T")
 	s = strings.ReplaceAll(s, " TB", "T")
 	return s
+}
+
+func formatCompactSize(b int64) string {
+	const (
+		kb = 1024.0
+		mb = kb * 1024.0
+		gb = mb * 1024.0
+	)
+	v := float64(b)
+	switch {
+	case v >= gb:
+		if v/gb >= 100 {
+			return fmt.Sprintf("%.0fG", v/gb)
+		}
+		return fmt.Sprintf("%.1fG", v/gb)
+	case v >= mb:
+		if v/mb >= 100 {
+			return fmt.Sprintf("%.0fM", v/mb)
+		}
+		return fmt.Sprintf("%.1fM", v/mb)
+	case v >= kb:
+		if v/kb >= 100 {
+			return fmt.Sprintf("%.0fK", v/kb)
+		}
+		return fmt.Sprintf("%.1fK", v/kb)
+	default:
+		return fmt.Sprintf("%dB", b)
+	}
 }
 
 func formatSize(b int64) string {
